@@ -1,7 +1,8 @@
 <template>
   <div class="pa-4">
-    <div class="d-flex align-center mb-4">
-      <span class="text-h6">站点设置</span>
+    <div class="mb-4">
+      <div class="text-h6">站点设置</div>
+      <div class="text-caption text-medium-emphasis">配置博客前台的展示内容与文案</div>
     </div>
 
     <v-btn :color="saveResultColor" :loading="saving" :disabled="loading || loadFailed" @click="save" style="position: fixed; right: 32px; bottom: 32px; z-index: 10">
@@ -22,127 +23,265 @@
       站点配置加载失败，已禁止保存，请刷新后重试。
     </v-alert>
 
-    <div v-else class="mt-4" style="max-width: 880px">
-      <v-tabs v-model="tab" color="primary">
-        <v-tab value="basic">基本信息</v-tab>
-        <v-tab value="hero">首页</v-tab>
-        <v-tab value="nav">导航</v-tab>
-        <v-tab value="footer">页脚</v-tab>
-        <v-tab value="sidebar">侧边栏</v-tab>
-        <v-tab value="messages">页面提示</v-tab>
-        <v-tab value="advanced">高级</v-tab>
+    <div v-else class="mt-2" style="max-width: 880px">
+      <v-tabs v-model="tab" color="primary" density="comfortable">
+        <v-tab value="basic" prepend-icon="mdi-web">基本信息</v-tab>
+        <v-tab value="hero" prepend-icon="mdi-image-outline">首页</v-tab>
+        <v-tab value="nav" prepend-icon="mdi-menu">导航</v-tab>
+        <v-tab value="footer" prepend-icon="mdi-page-layout-footer">页脚</v-tab>
+        <v-tab value="sidebar" prepend-icon="mdi-account-box-outline">侧边栏</v-tab>
+        <v-tab value="messages" prepend-icon="mdi-message-text-outline">页面文案</v-tab>
+        <v-tab value="advanced" prepend-icon="mdi-code-tags">高级</v-tab>
       </v-tabs>
 
-      <v-divider class="mb-4" />
+      <v-divider class="mb-6" />
 
       <v-window v-model="tab">
+        <!-- 基本信息 -->
         <v-window-item value="basic">
-          <span class="text-subtitle-2 text-medium-emphasis">基本信息</span>
-          <v-text-field v-model="form.siteName" label="站点名称" class="mt-2" />
-        </v-window-item>
-
-        <v-window-item value="hero">
-          <span class="text-subtitle-2 text-medium-emphasis">首页 Hero</span>
-          <v-text-field v-model="form.renderUi.hero.title" label="主标题" class="mt-2" />
-          <v-text-field v-model="form.renderUi.hero.subtitle" label="副标题" />
-          <v-text-field v-model="form.renderUi.hero.backgroundUrl" label="背景图 URL" />
-          <v-text-field v-model="form.renderUi.hero.accentText" label="高亮文字" hint="标题中需要高亮的文字片段" persistent-hint />
-          <div class="mt-2">
-            <span class="text-caption text-medium-emphasis">高亮颜色</span>
-            <v-color-picker
-              v-model="form.renderUi.hero.accentColor"
-              mode="hex"
-              hide-inputs
-              show-swatches
-              elevation="0"
-            />
+          <div class="section-header">
+            <div class="text-subtitle-2">站点信息</div>
+            <div class="text-caption text-medium-emphasis">用于浏览器标题与站点各处的默认署名</div>
           </div>
+          <v-text-field v-model="form.siteName" label="站点名称" />
         </v-window-item>
 
-        <v-window-item value="nav">
-          <span class="text-subtitle-2 text-medium-emphasis">导航栏</span>
-          <v-text-field v-model="form.renderUi.nav.brandLabel" label="品牌文案" class="mt-2" />
+        <!-- 首页 Hero -->
+        <v-window-item value="hero">
+          <div class="section-header">
+            <div class="text-subtitle-2">首页 Hero</div>
+            <div class="text-caption text-medium-emphasis">首页顶部大图区域的标题、副标题与背景</div>
+          </div>
+          <v-row dense>
+            <v-col cols="12" md="6">
+              <v-text-field v-model="form.renderUi.hero.title" label="主标题" />
+            </v-col>
+            <v-col cols="12" md="6">
+              <v-text-field v-model="form.renderUi.hero.subtitle" label="副标题" />
+            </v-col>
+          </v-row>
+          <v-text-field v-model="form.renderUi.hero.backgroundUrl" label="背景图 URL" />
 
           <v-divider class="my-4" />
 
-          <div class="d-flex align-center justify-space-between">
-            <span class="text-subtitle-2 text-medium-emphasis">导航项</span>
-            <v-btn variant="text" color="primary" @click="addNavLink">新增</v-btn>
+          <div class="section-header">
+            <div class="text-subtitle-2">标题高亮</div>
+            <div class="text-caption text-medium-emphasis">主标题中需要着重显示的文字片段及其颜色</div>
           </div>
-          <draggable v-model="form.renderUi.nav.links" item-key="_idx" handle=".drag-handle">
-            <template #item="{ element: link, index }">
-              <div class="d-flex align-center ga-2 mt-2">
-                <v-icon class="drag-handle" style="cursor: grab">mdi-drag</v-icon>
-                <v-text-field v-model="link.label" label="文案" density="compact" hide-details />
-                <v-text-field v-model="link.href" label="链接" density="compact" hide-details />
-                <v-btn icon variant="text" color="error" size="small" @click="removeNavLink(index)">
-                  <v-icon>mdi-close</v-icon>
-                </v-btn>
-              </div>
-            </template>
-          </draggable>
+          <v-row dense>
+            <v-col cols="12" md="6">
+              <v-text-field v-model="form.renderUi.hero.accentText" label="高亮文字" />
+            </v-col>
+            <v-col cols="12" md="6">
+              <ColorField v-model="form.renderUi.hero.accentColor" label="高亮颜色" />
+            </v-col>
+          </v-row>
         </v-window-item>
 
+        <!-- 导航 -->
+        <v-window-item value="nav">
+          <div class="section-header">
+            <div class="text-subtitle-2">品牌</div>
+            <div class="text-caption text-medium-emphasis">导航栏左侧显示的品牌文案</div>
+          </div>
+          <v-text-field v-model="form.renderUi.nav.brandLabel" label="品牌文案" />
+
+          <v-divider class="my-4" />
+
+          <LinkListEditor
+            v-model:links="form.renderUi.nav.links"
+            title="导航项"
+            subtitle="拖动左侧手柄可调整顺序"
+          />
+        </v-window-item>
+
+        <!-- 页脚 -->
         <v-window-item value="footer">
-          <span class="text-subtitle-2 text-medium-emphasis">页脚</span>
+          <div class="section-header">
+            <div class="text-subtitle-2">署名</div>
+            <div class="text-caption text-medium-emphasis">页脚左侧的署名展示方式</div>
+          </div>
+
+          <v-btn-toggle
+            v-model="form.renderUi.footer.brand.type"
+            mandatory
+            color="primary"
+            variant="outlined"
+            divided
+            density="comfortable"
+            class="mb-4"
+          >
+            <v-btn value="text" prepend-icon="mdi-format-text">文字</v-btn>
+            <v-btn value="image" prepend-icon="mdi-image-outline">图片</v-btn>
+          </v-btn-toggle>
+
+          <template v-if="form.renderUi.footer.brand.type === 'text'">
+            <v-row dense>
+              <v-col cols="12" md="6">
+                <v-text-field
+                  v-model="form.renderUi.footer.brand.text"
+                  label="署名文字"
+                  hint="留空时使用站点名称"
+                  persistent-hint
+                />
+              </v-col>
+              <v-col cols="12" md="6">
+                <ColorField
+                  v-model="form.renderUi.footer.brand.color"
+                  label="文字颜色"
+                  hint="留空时使用默认颜色"
+                  resettable
+                />
+              </v-col>
+            </v-row>
+          </template>
+          <v-text-field
+            v-else
+            v-model="form.renderUi.footer.brand.imageUrl"
+            label="署名图片 URL"
+            hint="建议使用高度约 32px 的透明背景图片"
+            persistent-hint
+          />
+
           <v-text-field v-model="form.footerText" label="底部署名" class="mt-2" />
 
           <v-divider class="my-4" />
 
           <div class="d-flex align-center justify-space-between">
-            <span class="text-subtitle-2 text-medium-emphasis">页脚链接</span>
-            <v-btn variant="text" color="primary" @click="addFooterLink">新增</v-btn>
+            <div>
+              <div class="text-subtitle-2">顶部彩条</div>
+              <div class="text-caption text-medium-emphasis">在页脚顶部显示一条渐变色带</div>
+            </div>
+            <v-switch
+              v-model="form.renderUi.footer.gradientBar.enabled"
+              color="primary"
+              hide-details
+              density="compact"
+              inset
+              class="flex-grow-0"
+            />
           </div>
-          <draggable v-model="form.renderUi.footer.links" item-key="_idx" handle=".drag-handle">
-            <template #item="{ element: link, index }">
-              <div class="d-flex align-center ga-2 mt-2">
-                <v-icon class="drag-handle" style="cursor: grab">mdi-drag</v-icon>
-                <v-text-field v-model="link.label" label="文案" density="compact" hide-details />
-                <v-text-field v-model="link.href" label="链接" density="compact" hide-details />
-                <v-btn icon variant="text" color="error" size="small" @click="removeFooterLink(index)">
-                  <v-icon>mdi-close</v-icon>
-                </v-btn>
-              </div>
-            </template>
-          </draggable>
-        </v-window-item>
 
-        <v-window-item value="sidebar">
-          <span class="text-subtitle-2 text-medium-emphasis">个人资料</span>
-          <v-text-field v-model="form.nickname" label="昵称" class="mt-2" />
-          <v-text-field v-model="form.avatarUrl" label="头像 URL" />
-          <v-textarea v-model="form.description" label="简短介绍" rows="3" />
+          <v-expand-transition>
+            <div v-if="form.renderUi.footer.gradientBar.enabled" class="mt-3">
+              <v-select
+                v-model="form.renderUi.footer.gradientBar.preset"
+                :items="gradientPresetOptions"
+                item-title="label"
+                item-value="value"
+                label="彩条样式"
+              >
+                <template #selection="{ item }">
+                  <div class="d-flex align-center ga-3">
+                    <div class="gradient-chip" :style="{ background: gradientPresetCss[item.raw.value] }" />
+                    <span>{{ item.title }}</span>
+                  </div>
+                </template>
+                <template #item="{ item, props: itemProps }">
+                  <v-list-item v-bind="itemProps">
+                    <template #prepend>
+                      <div class="gradient-chip mr-4" :style="{ background: gradientPresetCss[item.raw.value] }" />
+                    </template>
+                  </v-list-item>
+                </template>
+              </v-select>
+              <div
+                class="gradient-preview"
+                :style="{ background: gradientPresetCss[form.renderUi.footer.gradientBar.preset] }"
+              />
+            </div>
+          </v-expand-transition>
 
           <v-divider class="my-4" />
 
-          <span class="text-subtitle-2 text-medium-emphasis">侧边栏文案</span>
-          <v-text-field v-model="form.renderUi.sidebar.nowPlayingLabel" label="Now Playing 标题" class="mt-2" />
-          <v-text-field v-model="form.renderUi.sidebar.featuredLink.title" label="推荐卡片标题" />
-          <v-text-field v-model="form.renderUi.sidebar.featuredLink.description" label="推荐卡片描述" />
-        </v-window-item>
-
-        <v-window-item value="messages">
-          <span class="text-subtitle-2 text-medium-emphasis">页面提示文案</span>
-          <v-text-field v-model="form.renderUi.pages.archive.title" label="归档页标题" class="mt-2" />
-          <v-text-field
-            v-model="form.renderUi.pages.archive.countTemplate"
-            label="归档页计数模板"
-            hint="使用 {{count}} 作为文章数量占位符"
-            persistent-hint
+          <LinkListEditor
+            v-model:links="form.renderUi.footer.links"
+            title="页脚链接"
+            subtitle="拖动左侧手柄可调整顺序"
           />
-          <v-text-field v-model="form.renderUi.messages.noPosts" label="文章列表空状态" />
-          <v-text-field v-model="form.renderUi.messages.postNotFound" label="文章不存在提示" />
         </v-window-item>
 
+        <!-- 侧边栏 -->
+        <v-window-item value="sidebar">
+          <div class="section-header">
+            <div class="text-subtitle-2">个人资料</div>
+            <div class="text-caption text-medium-emphasis">侧边栏资料卡中展示的信息</div>
+          </div>
+          <v-row dense>
+            <v-col cols="12" md="6">
+              <v-text-field v-model="form.nickname" label="昵称" />
+            </v-col>
+            <v-col cols="12" md="6">
+              <v-text-field v-model="form.avatarUrl" label="头像 URL" />
+            </v-col>
+          </v-row>
+          <v-textarea v-model="form.description" label="简短介绍" rows="3" auto-grow />
+
+          <v-divider class="my-4" />
+
+          <div class="section-header">
+            <div class="text-subtitle-2">侧边栏文案</div>
+            <div class="text-caption text-medium-emphasis">音乐模块与推荐卡片的显示文案</div>
+          </div>
+          <v-text-field v-model="form.renderUi.sidebar.nowPlayingLabel" label="Now Playing 标题" />
+          <v-row dense>
+            <v-col cols="12" md="6">
+              <v-text-field v-model="form.renderUi.sidebar.featuredLink.title" label="推荐卡片标题" />
+            </v-col>
+            <v-col cols="12" md="6">
+              <v-text-field v-model="form.renderUi.sidebar.featuredLink.description" label="推荐卡片描述" />
+            </v-col>
+          </v-row>
+        </v-window-item>
+
+        <!-- 页面文案 -->
+        <v-window-item value="messages">
+          <div class="section-header">
+            <div class="text-subtitle-2">归档页</div>
+            <div class="text-caption text-medium-emphasis">归档页面的标题与文章计数文案</div>
+          </div>
+          <v-row dense>
+            <v-col cols="12" md="6">
+              <v-text-field v-model="form.renderUi.pages.archive.title" label="归档页标题" />
+            </v-col>
+            <v-col cols="12" md="6">
+              <v-text-field
+                v-model="form.renderUi.pages.archive.countTemplate"
+                label="归档页计数模板"
+                hint="使用 {{count}} 作为文章数量占位符"
+                persistent-hint
+              />
+            </v-col>
+          </v-row>
+
+          <v-divider class="my-4" />
+
+          <div class="section-header">
+            <div class="text-subtitle-2">提示文案</div>
+            <div class="text-caption text-medium-emphasis">各类空状态与错误提示的显示文字</div>
+          </div>
+          <v-row dense>
+            <v-col cols="12" md="6">
+              <v-text-field v-model="form.renderUi.messages.noPosts" label="文章列表空状态" />
+            </v-col>
+            <v-col cols="12" md="6">
+              <v-text-field v-model="form.renderUi.messages.postNotFound" label="文章不存在提示" />
+            </v-col>
+          </v-row>
+        </v-window-item>
+
+        <!-- 高级 -->
         <v-window-item value="advanced">
-          <span class="text-subtitle-2 text-medium-emphasis">高级</span>
+          <div class="section-header">
+            <div class="text-subtitle-2">自定义 HTML</div>
+            <div class="text-caption text-medium-emphasis">注入到页面 &lt;head&gt; 中的 HTML 片段，可用于统计脚本、字体等</div>
+          </div>
           <v-textarea
             v-model="form.customHtml"
             label="自定义 HTML"
-            rows="6"
-            class="mt-2"
-            hint="注入到页面 <head> 中的自定义 HTML 片段"
-            persistent-hint
+            rows="8"
+            auto-grow
+            class="code-input"
           />
         </v-window-item>
       </v-window>
@@ -152,8 +291,38 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue'
-import draggable from 'vuedraggable'
+import ColorField from '../../components/form/ColorField.vue'
+import LinkListEditor from '../../components/form/LinkListEditor.vue'
 import { api } from '../../server'
+
+type GradientPreset = 'rainbow' | 'accent' | 'sunset' | 'ocean' | 'aurora' | 'candy' | 'mtf' | 'mtf-soft'
+
+const gradientPresetOptions: { label: string; value: GradientPreset }[] = [
+  { label: '彩虹（多彩）', value: 'rainbow' },
+  { label: '主题色（单色渐变）', value: 'accent' },
+  { label: '日落（橙红紫）', value: 'sunset' },
+  { label: '海洋（青蓝）', value: 'ocean' },
+  { label: '极光（绿蓝紫）', value: 'aurora' },
+  { label: '糖果（粉黄青）', value: 'candy' },
+  { label: 'MTF（蓝粉白）', value: 'mtf' },
+  { label: 'MTF 柔和（蓝紫粉）', value: 'mtf-soft' },
+]
+
+// 与 render/src/components/Footer.scss 中的 .footer-gradient-bar 各 preset 保持一致
+const gradientPresetCss: Record<GradientPreset, string> = {
+  rainbow:
+    'linear-gradient(90deg, #ff6b6b 0%, #ffd93d 18%, #6bcb77 36%, #3a6bff 54%, #0000af 72%, #9b59b6 90%, #ff6b6b 100%)',
+  accent:
+    'linear-gradient(90deg, rgba(58, 107, 255, 0.15) 0%, #3a6bff 50%, rgba(58, 107, 255, 0.15) 100%)',
+  sunset: 'linear-gradient(90deg, #ff9a5a 0%, #ff5e62 50%, #c86dd7 100%)',
+  ocean: 'linear-gradient(90deg, #36d1dc 0%, #3a6bff 60%, #0000af 100%)',
+  aurora:
+    'linear-gradient(90deg, #00c9a7 0%, #6bcb77 35%, #3a6bff 70%, #9b59b6 100%)',
+  candy: 'linear-gradient(90deg, #ff9ac1 0%, #ffd93d 50%, #7ed6df 100%)',
+  mtf: 'linear-gradient(90deg, #5bcefa 0%, #f5a9b8 25%, #ffffff 50%, #f5a9b8 75%, #5bcefa 100%)',
+  'mtf-soft':
+    'linear-gradient(90deg, #5bcefa 0%, #8fbdf9 30%, #c9b6f0 50%, #f0aed0 70%, #f5a9b8 100%)',
+}
 
 function createDefaultForm() {
   return {
@@ -177,6 +346,16 @@ function createDefaultForm() {
       },
       footer: {
         links: [] as { label: string; href: string }[],
+        brand: {
+          type: 'text' as 'text' | 'image',
+          text: '',
+          color: '',
+          imageUrl: '',
+        },
+        gradientBar: {
+          enabled: true,
+          preset: 'rainbow' as GradientPreset,
+        },
       },
       sidebar: {
         nowPlayingLabel: '',
@@ -244,22 +423,29 @@ function onKeydown(e: KeyboardEvent) {
   }
 }
 
-function addNavLink() {
-  form.value.renderUi.nav.links.push({ label: '', href: '' })
-}
-
-function removeNavLink(index: number) {
-  form.value.renderUi.nav.links.splice(index, 1)
-}
-
-function addFooterLink() {
-  form.value.renderUi.footer.links.push({ label: '', href: '' })
-}
-
-function removeFooterLink(index: number) {
-  form.value.renderUi.footer.links.splice(index, 1)
-}
-
 onMounted(() => window.addEventListener('keydown', onKeydown))
 onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 </script>
+
+<style scoped>
+.section-header {
+  margin-bottom: 12px;
+}
+
+.gradient-chip {
+  width: 48px;
+  height: 12px;
+  border-radius: 6px;
+  flex-shrink: 0;
+}
+
+.gradient-preview {
+  height: 4px;
+  border-radius: 2px;
+}
+
+.code-input :deep(textarea) {
+  font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+  font-size: 13px;
+}
+</style>

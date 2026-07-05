@@ -38,6 +38,42 @@ const DEFAULT_FOOTER_LINKS = [
   { label: '归档', href: '/archive' },
 ]
 
+export const footerGradientPresets = [
+  'rainbow',
+  'accent',
+  'sunset',
+  'ocean',
+  'aurora',
+  'candy',
+  'mtf',
+  'mtf-soft',
+] as const
+
+export const footerBrandSchema = z.object({
+  // text: 显示文字（留空回退站点名）；image: 显示 imageUrl 指向的图片
+  type: z.enum(['text', 'image']).default('text'),
+  text: z.string().default(''),
+  color: z.string().default(''),
+  imageUrl: z.string().default(''),
+})
+
+export const footerGradientBarSchema = z.object({
+  enabled: z.boolean().default(true),
+  preset: z.enum(footerGradientPresets).default('rainbow'),
+})
+
+const DEFAULT_FOOTER_BRAND = {
+  type: 'text' as const,
+  text: '',
+  color: '',
+  imageUrl: '',
+}
+
+const DEFAULT_FOOTER_GRADIENT_BAR = {
+  enabled: true,
+  preset: 'rainbow' as const,
+}
+
 const DEFAULT_FEATURED_LINK = {
   title: '美少女万华镜',
   description: '你所热爱的就是你的生活',
@@ -86,6 +122,8 @@ const DEFAULT_RENDER_UI = {
   },
   footer: {
     links: DEFAULT_FOOTER_LINKS,
+    brand: DEFAULT_FOOTER_BRAND,
+    gradientBar: DEFAULT_FOOTER_GRADIENT_BAR,
   },
   sidebar: {
     nowPlayingLabel: 'Now Playing',
@@ -112,6 +150,8 @@ export const renderUiSchema = z.object({
   }).default(DEFAULT_RENDER_UI.nav),
   footer: z.object({
     links: z.array(siteLinkSchema).default(DEFAULT_FOOTER_LINKS),
+    brand: footerBrandSchema.default(DEFAULT_FOOTER_BRAND),
+    gradientBar: footerGradientBarSchema.default(DEFAULT_FOOTER_GRADIENT_BAR),
   }).default(DEFAULT_RENDER_UI.footer),
   sidebar: z.object({
     nowPlayingLabel: z.string().default('Now Playing'),
@@ -144,6 +184,9 @@ export const siteConfigSchema = z.object({
 })
 
 export type SiteLink = z.infer<typeof siteLinkSchema>
+export type FooterBrand = z.infer<typeof footerBrandSchema>
+export type FooterGradientBar = z.infer<typeof footerGradientBarSchema>
+export type FooterGradientPreset = (typeof footerGradientPresets)[number]
 export type FeaturedLink = z.infer<typeof featuredLinkSchema>
 export type ProfileItem = z.infer<typeof profileItemSchema>
 export type ProfileTag = z.infer<typeof profileTagSchema>

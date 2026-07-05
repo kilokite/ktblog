@@ -1,20 +1,47 @@
-import { For, Show } from 'solid-js'
+import { For, Show, createMemo } from 'solid-js'
 import { A } from '@solidjs/router'
 import { useSiteConfig } from '../lib/site-config'
 import './Footer.scss'
 
 export default function Footer() {
 	const siteConfig = useSiteConfig()
+	const footer = createMemo(() => siteConfig().renderUi.footer)
 
 	return (
-		<footer class="site-footer">
+		<footer
+			class="site-footer"
+			classList={{ 'site-footer--with-bar': footer().gradientBar.enabled }}
+		>
+			<Show when={footer().gradientBar.enabled}>
+				<div
+					class={`footer-gradient-bar footer-gradient-bar--${footer().gradientBar.preset}`}
+				/>
+			</Show>
 			<div class="footer-inner">
-				<div class="footer-brand">
-					<span class="footer-brand-name">{siteConfig().siteName}</span>
-				</div>
-				<div class="footer-content">
+				<div class="footer-top">
+					<Show
+						when={footer().brand.type === 'image' && footer().brand.imageUrl}
+						fallback={
+							<span
+								class="footer-brand-name"
+								style={
+									footer().brand.color
+										? { color: footer().brand.color }
+										: undefined
+								}
+							>
+								{footer().brand.text || siteConfig().siteName}
+							</span>
+						}
+					>
+						<img
+							class="footer-brand-image"
+							src={footer().brand.imageUrl}
+							alt={siteConfig().siteName}
+						/>
+					</Show>
 					<nav class="footer-links">
-						<For each={siteConfig().renderUi.footer.links}>
+						<For each={footer().links}>
 							{(link) => (
 								<A href={link.href} class="footer-link">
 									{link.label}
@@ -22,10 +49,12 @@ export default function Footer() {
 							)}
 						</For>
 					</nav>
-					<Show when={siteConfig().footerText}>
-						<p class="footer-text">{siteConfig().footerText}</p>
-					</Show>
 				</div>
+				<Show when={siteConfig().footerText}>
+					<div class="footer-bottom">
+						<p class="footer-text">{siteConfig().footerText}</p>
+					</div>
+				</Show>
 			</div>
 		</footer>
 	)

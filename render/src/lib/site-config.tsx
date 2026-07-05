@@ -19,9 +19,16 @@ function createEmptySiteConfig(): SiteConfig {
     renderUi: {
       hero: { title: '', subtitle: '', backgroundUrl: '', accentText: '', accentColor: '' },
       nav: { brandLabel: '', links: [] },
-      footer: { links: [] },
+      footer: {
+        links: [],
+        brand: { type: 'text', text: '', color: '', imageUrl: '' },
+        gradientBar: { enabled: true, preset: 'rainbow' },
+      },
       sidebar: { nowPlayingLabel: '', featuredLink: { title: '', description: '' } },
-      pages: { archive: { title: '', countTemplate: '' } },
+      pages: {
+        archive: { title: '', countTemplate: '' },
+        profile: { backgroundUrl: '', content: [] },
+      },
       messages: { noPosts: '', postNotFound: '' },
     },
   }
