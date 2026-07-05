@@ -80,9 +80,10 @@ model Post {
 // ── 分类 & 标签 ──────────────────────────────────
 
 model Category {
-  id    String @id @default(cuid()) @db.Char(25)
-  name  String @unique @db.VarChar(64)
-  slug  String @unique @db.VarChar(64)
+  id    String  @id @default(cuid()) @db.Char(25)
+  name  String  @unique @db.VarChar(64)
+  slug  String  @unique @db.VarChar(64)
+  color String? @db.VarChar(32)
   posts Post[]
 
   @@map("categories")
@@ -92,6 +93,7 @@ model Tag {
   id    String    @id @default(cuid()) @db.Char(25)
   name  String    @unique @db.VarChar(64)
   slug  String    @unique @db.VarChar(64)
+  color String?   @db.VarChar(32)
   posts PostTag[]
 
   @@map("tags")
