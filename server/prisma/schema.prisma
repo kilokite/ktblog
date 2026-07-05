@@ -19,7 +19,7 @@ enum UserType {
 }
 
 model User {
-  id           String   @id @default(cuid())
+  id           String   @id @default(cuid()) @db.Char(25)
   userType     UserType @default(READER) @map("user_type")
   username     String   @unique @db.VarChar(64)
   email        String   @unique @db.VarChar(128)
@@ -38,9 +38,9 @@ model User {
 
 /// 非 JWT：opaque token 与用户绑定（见项目 AGENT.md）
 model AuthToken {
-  id        String   @id @default(cuid())
-  tokenHash String   @unique @map("token_hash") @db.VarChar(64)
-  userId    String   @map("user_id")
+  id        String   @id @default(cuid()) @db.Char(25)
+  tokenHash String   @unique @map("token_hash") @db.Char(64)
+  userId    String   @map("user_id") @db.Char(25)
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   createdAt DateTime @default(now()) @map("created_at")
 
@@ -48,7 +48,7 @@ model AuthToken {
 }
 
 model Post {
-  id          String    @id @default(cuid())
+  id          String    @id @default(cuid()) @db.Char(25)
   title       String    @db.VarChar(255)
   slug        String    @unique @db.VarChar(191)
   content     String    @db.LongText
@@ -56,11 +56,11 @@ model Post {
   coverUrl    String?   @map("cover_url") @db.VarChar(512)
   published   Boolean   @default(false)
   publishedAt DateTime? @map("published_at")
-  authorId    String    @map("author_id")
+  authorId    String    @map("author_id") @db.Char(25)
   author      User      @relation(fields: [authorId], references: [id])
-  categoryId  String?   @map("category_id")
+  categoryId  String?   @map("category_id") @db.Char(25)
   category    Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
-  seriesId    String?   @map("series_id")
+  seriesId    String?   @map("series_id") @db.Char(25)
   series      Series?   @relation(fields: [seriesId], references: [id], onDelete: SetNull)
   seriesOrder Int?      @map("series_order")
   createdAt   DateTime  @default(now()) @map("created_at")
@@ -80,7 +80,7 @@ model Post {
 // ── 分类 & 标签 ──────────────────────────────────
 
 model Category {
-  id    String @id @default(cuid())
+  id    String @id @default(cuid()) @db.Char(25)
   name  String @unique @db.VarChar(64)
   slug  String @unique @db.VarChar(64)
   posts Post[]
@@ -89,7 +89,7 @@ model Category {
 }
 
 model Tag {
-  id    String    @id @default(cuid())
+  id    String    @id @default(cuid()) @db.Char(25)
   name  String    @unique @db.VarChar(64)
   slug  String    @unique @db.VarChar(64)
   posts PostTag[]
@@ -98,9 +98,9 @@ model Tag {
 }
 
 model PostTag {
-  postId String @map("post_id")
+  postId String @map("post_id") @db.Char(25)
   post   Post   @relation(fields: [postId], references: [id], onDelete: Cascade)
-  tagId  String @map("tag_id")
+  tagId  String @map("tag_id") @db.Char(25)
   tag    Tag    @relation(fields: [tagId], references: [id], onDelete: Cascade)
 
   @@id([postId, tagId])
@@ -110,7 +110,7 @@ model PostTag {
 // ── 系列 ─────────────────────────────────────────
 
 model Series {
-  id          String  @id @default(cuid())
+  id          String  @id @default(cuid()) @db.Char(25)
   title       String  @db.VarChar(255)
   slug        String  @unique @db.VarChar(191)
   description String? @db.VarChar(512)
@@ -122,14 +122,14 @@ model Series {
 // ── 评论 & 互动 ──────────────────────────────────
 
 model Comment {
-  id        String    @id @default(cuid())
+  id        String    @id @default(cuid()) @db.Char(25)
   name      String    @db.VarChar(64)
   email     String?   @db.VarChar(128)
   website   String?   @db.VarChar(512)
   content   String    @db.Text
-  postId    String    @map("post_id")
+  postId    String    @map("post_id") @db.Char(25)
   post      Post      @relation(fields: [postId], references: [id], onDelete: Cascade)
-  parentId  String?   @map("parent_id")
+  parentId  String?   @map("parent_id") @db.Char(25)
   parent    Comment?  @relation("CommentThread", fields: [parentId], references: [id], onDelete: Cascade)
   children  Comment[] @relation("CommentThread")
   createdAt DateTime  @default(now()) @map("created_at")
@@ -140,7 +140,7 @@ model Comment {
 }
 
 model Reaction {
-  postId    String   @map("post_id")
+  postId    String   @map("post_id") @db.Char(25)
   post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
   visitorId String   @map("visitor_id") @db.VarChar(36)
   createdAt DateTime @default(now()) @map("created_at")
