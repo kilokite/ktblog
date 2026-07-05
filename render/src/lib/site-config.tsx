@@ -24,7 +24,11 @@ function createEmptySiteConfig(): SiteConfig {
         brand: { type: 'text', text: '', color: '', imageUrl: '' },
         gradientBar: { enabled: true, preset: 'rainbow' },
       },
-      sidebar: { nowPlayingLabel: '', featuredLink: { title: '', description: '' } },
+      sidebar: {
+        nowPlayingLabel: '',
+        featuredLink: { title: '', description: '' },
+        badges: [],
+      },
       pages: {
         archive: { title: '', countTemplate: '' },
         profile: { backgroundUrl: '', content: [] },

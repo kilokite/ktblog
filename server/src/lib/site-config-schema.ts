@@ -16,6 +16,13 @@ export const featuredLinkSchema = z.object({
   description: z.string().default(''),
 })
 
+export const profileBadgeSchema = z.object({
+  imageUrl: z.string().default(''),
+  href: z.string().default(''),
+  title: z.string().default(''),
+  rounded: z.boolean().default(true),
+})
+
 const DEFAULT_HERO = {
   title: 'Kilokite Blog',
   subtitle: '后来喝中药调好了',
@@ -128,6 +135,7 @@ const DEFAULT_RENDER_UI = {
   sidebar: {
     nowPlayingLabel: 'Now Playing',
     featuredLink: DEFAULT_FEATURED_LINK,
+    badges: [] as z.infer<typeof profileBadgeSchema>[],
   },
   pages: {
     archive: DEFAULT_ARCHIVE_PAGE,
@@ -156,6 +164,7 @@ export const renderUiSchema = z.object({
   sidebar: z.object({
     nowPlayingLabel: z.string().default('Now Playing'),
     featuredLink: featuredLinkSchema.default(DEFAULT_FEATURED_LINK),
+    badges: z.array(profileBadgeSchema).default([]),
   }).default(DEFAULT_RENDER_UI.sidebar),
   pages: z.object({
     archive: z.object({
@@ -188,6 +197,7 @@ export type FooterBrand = z.infer<typeof footerBrandSchema>
 export type FooterGradientBar = z.infer<typeof footerGradientBarSchema>
 export type FooterGradientPreset = (typeof footerGradientPresets)[number]
 export type FeaturedLink = z.infer<typeof featuredLinkSchema>
+export type ProfileBadge = z.infer<typeof profileBadgeSchema>
 export type ProfileItem = z.infer<typeof profileItemSchema>
 export type ProfileTag = z.infer<typeof profileTagSchema>
 export type ProfileContentBlock = z.infer<typeof profileContentBlockSchema>

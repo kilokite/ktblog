@@ -219,6 +219,14 @@
 
           <v-divider class="my-4" />
 
+          <BadgeListEditor
+            v-model:badges="form.renderUi.sidebar.badges"
+            title="勋章"
+            subtitle="显示在资料卡下方的小图片，建议使用高度约 32px 的徽章图（如 shields.io）"
+          />
+
+          <v-divider class="my-4" />
+
           <div class="section-header">
             <div class="text-subtitle-2">侧边栏文案</div>
             <div class="text-caption text-medium-emphasis">音乐模块与推荐卡片的显示文案</div>
@@ -293,6 +301,7 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import ColorField from '../../components/form/ColorField.vue'
 import LinkListEditor from '../../components/form/LinkListEditor.vue'
+import BadgeListEditor from '../../components/form/BadgeListEditor.vue'
 import { api } from '../../server'
 
 type GradientPreset = 'rainbow' | 'accent' | 'sunset' | 'ocean' | 'aurora' | 'candy' | 'mtf' | 'mtf-soft'
@@ -363,6 +372,7 @@ function createDefaultForm() {
           title: '',
           description: '',
         },
+        badges: [] as { imageUrl: string; href: string; title: string; rounded: boolean }[],
       },
       pages: {
         archive: {
