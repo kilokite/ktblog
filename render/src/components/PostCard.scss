@@ -1,5 +1,7 @@
 .post-card {
   display: flex;
+  box-sizing: border-box;
+  max-height: 270px;
   background: var(--card-bg);
   border-radius: 17px;
   text-decoration: none;
@@ -11,6 +13,38 @@
 
   &:hover {
     box-shadow: var(--shadow);
+  }
+
+  &:has(.post-card-cover) {
+    height: 270px;
+
+    .post-card-body {
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .post-card-meta {
+      flex-shrink: 0;
+    }
+
+    .post-card-title {
+      flex-shrink: 1;
+      min-height: 0;
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      -webkit-line-clamp: 10;
+    }
+
+    .post-card-summary {
+      flex: 1;
+      min-height: 0;
+    }
+
+    .post-card-cover {
+      align-self: stretch;
+      min-height: 0;
+    }
   }
 
   .post-card-body {

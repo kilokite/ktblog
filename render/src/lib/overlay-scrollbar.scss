@@ -1,0 +1,77 @@
+// 拖动滑块期间禁用文本选择，避免拖动时选中页面内容
+.overlay-scrollbar-dragging,
+.overlay-scrollbar-dragging * {
+  user-select: none !important;
+}
+
+.overlay-scroll {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+}
+
+.overlay-scrollbar {
+  position: absolute;
+  z-index: 20;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+
+  &--visible {
+    opacity: 1;
+  }
+
+  &--vertical {
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: var(--overlay-scrollbar-size, 6px);
+  }
+
+  &--horizontal {
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: var(--overlay-scrollbar-size, 6px);
+  }
+
+  &--root {
+    position: fixed;
+    z-index: 10000;
+  }
+
+  &--root.overlay-scrollbar--vertical {
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: var(--overlay-scrollbar-size, 6px);
+  }
+
+  &__thumb {
+    position: absolute;
+    top: 0;
+    left: 0;
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.247);
+    pointer-events: auto;
+    touch-action: none;
+    transition: background 0.15s ease;
+    
+    &:hover {
+      background: rgba(0, 0, 0, 0.521); 
+    }
+  }
+
+  &--vertical &__thumb {
+    width: 100%;
+  }
+
+  &--horizontal &__thumb {
+    height: 100%;
+  }
+}
