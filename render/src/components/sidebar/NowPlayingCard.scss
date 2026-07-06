@@ -13,23 +13,67 @@
     object-fit: cover;
   }
 
-  .now-playing-label {
+  // 新封面叠在旧封面上淡入
+  .np-bg-enter {
+    animation: np-bg-fade 0.5s ease both;
+  }
+
+  // 底部渐变，保证封面上文字与按钮可读
+  .now-playing-shade {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, transparent 40%, rgba(0, 0, 0, 0.55) 100%);
+    pointer-events: none;
+  }
+
+  .now-playing-info {
     position: absolute;
     left: 16px;
-    bottom: 12px;
-    font-family: var(--heading);
-    font-size: 15px;
-    font-weight: 700;
-    letter-spacing: 0.07em;
-    text-transform: uppercase;
+    right: 96px;
+    bottom: 14px;
+    min-width: 0;
+  }
+
+  .now-playing-title {
+    display: block;
+    font-family: 'Inter', 'Noto Sans SC', var(--sans);
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.35;
     color: #FBFBFB;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .now-playing-controls {
     position: absolute;
-    right: 16px;
-    bottom: 12px;
+    right: 12px;
+    bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 2px;
     color: #FBFBFB;
+  }
+
+  .np-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+  }
+
+  .np-btn-main {
+    width: 30px;
+    height: 30px;
+    background: rgba(255, 255, 255, 0.16);
   }
 
   @media (max-width: 1024px) {
@@ -39,5 +83,14 @@
 
   @media (max-width: 640px) {
     min-width: 0;
+  }
+}
+
+@keyframes np-bg-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
   }
 }

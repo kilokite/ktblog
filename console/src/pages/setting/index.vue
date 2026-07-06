@@ -204,42 +204,146 @@
         <!-- 侧边栏 -->
         <v-window-item value="sidebar">
           <div class="section-header">
-            <div class="text-subtitle-2">个人资料</div>
-            <div class="text-caption text-medium-emphasis">侧边栏资料卡中展示的信息</div>
+            <div class="text-caption text-medium-emphasis">拖动各卡片左侧手柄可调整前台的显示顺序</div>
           </div>
-          <v-row dense>
-            <v-col cols="12" md="6">
-              <v-text-field v-model="form.nickname" label="昵称" />
-            </v-col>
-            <v-col cols="12" md="6">
-              <v-text-field v-model="form.avatarUrl" label="头像 URL" />
-            </v-col>
-          </v-row>
-          <v-textarea v-model="form.description" label="简短介绍" rows="3" auto-grow />
 
-          <v-divider class="my-4" />
+          <draggable
+            v-model="form.renderUi.sidebar.cardOrder"
+            :item-key="(key: string) => key"
+            handle=".drag-handle"
+          >
+            <template #item="{ element, index }">
+              <div>
+                <v-divider v-if="index > 0" class="my-4" />
 
-          <BadgeListEditor
-            v-model:badges="form.renderUi.sidebar.badges"
-            title="勋章"
-            subtitle="显示在资料卡下方的小图片，建议使用高度约 32px 的徽章图（如 shields.io）"
-          />
+                <!-- 资料卡 -->
+                <template v-if="element === 'profile'">
+                  <div class="d-flex align-center justify-space-between">
+                    <div class="d-flex align-center ga-2">
+                      <v-icon class="drag-handle text-medium-emphasis" size="small" style="cursor: grab">mdi-drag-vertical</v-icon>
+                      <div>
+                        <div class="text-subtitle-2">资料卡</div>
+                        <div class="text-caption text-medium-emphasis">头像、昵称、简介与勋章</div>
+                      </div>
+                    </div>
+                    <v-switch
+                      v-model="form.renderUi.sidebar.cards.profile"
+                      color="primary"
+                      hide-details
+                      density="compact"
+                      inset
+                      class="flex-grow-0"
+                    />
+                  </div>
+                  <v-expand-transition>
+                    <div v-if="form.renderUi.sidebar.cards.profile" class="mt-3">
+                      <v-row dense>
+                        <v-col cols="12" md="6">
+                          <v-text-field v-model="form.nickname" label="昵称" />
+                        </v-col>
+                        <v-col cols="12" md="6">
+                          <v-text-field v-model="form.avatarUrl" label="头像 URL" />
+                        </v-col>
+                      </v-row>
+                      <v-textarea v-model="form.description" label="简短介绍" rows="3" auto-grow />
+                      <BadgeListEditor
+                        v-model:badges="form.renderUi.sidebar.badges"
+                        title="勋章"
+                        subtitle="显示在资料卡下方的小图片，建议使用高度约 32px 的徽章图（如 shields.io）"
+                      />
+                    </div>
+                  </v-expand-transition>
+                </template>
 
-          <v-divider class="my-4" />
+                <!-- Now Playing -->
+                <template v-else-if="element === 'nowPlaying'">
+                  <div class="d-flex align-center justify-space-between">
+                    <div class="d-flex align-center ga-2">
+                      <v-icon class="drag-handle text-medium-emphasis" size="small" style="cursor: grab">mdi-drag-vertical</v-icon>
+                      <div>
+                        <div class="text-subtitle-2">音乐卡片</div>
+                        <div class="text-caption text-medium-emphasis">Now Playing 音乐模块</div>
+                      </div>
+                    </div>
+                    <v-switch
+                      v-model="form.renderUi.sidebar.cards.nowPlaying"
+                      color="primary"
+                      hide-details
+                      density="compact"
+                      inset
+                      class="flex-grow-0"
+                    />
+                  </div>
+                  <v-expand-transition>
+                    <div v-if="form.renderUi.sidebar.cards.nowPlaying" class="mt-3">
+                      <v-text-field v-model="form.renderUi.sidebar.nowPlayingLabel" label="Now Playing 标题" />
+                      <PlaylistEditor
+                        v-model:tracks="form.renderUi.sidebar.playlist"
+                        title="歌单"
+                        subtitle="卡片内可播放/切换的歌曲列表，未设置封面时使用头像"
+                      />
+                    </div>
+                  </v-expand-transition>
+                </template>
 
-          <div class="section-header">
-            <div class="text-subtitle-2">侧边栏文案</div>
-            <div class="text-caption text-medium-emphasis">音乐模块与推荐卡片的显示文案</div>
-          </div>
-          <v-text-field v-model="form.renderUi.sidebar.nowPlayingLabel" label="Now Playing 标题" />
-          <v-row dense>
-            <v-col cols="12" md="6">
-              <v-text-field v-model="form.renderUi.sidebar.featuredLink.title" label="推荐卡片标题" />
-            </v-col>
-            <v-col cols="12" md="6">
-              <v-text-field v-model="form.renderUi.sidebar.featuredLink.description" label="推荐卡片描述" />
-            </v-col>
-          </v-row>
+                <!-- 推荐卡片 -->
+                <template v-else-if="element === 'featuredLink'">
+                  <div class="d-flex align-center justify-space-between">
+                    <div class="d-flex align-center ga-2">
+                      <v-icon class="drag-handle text-medium-emphasis" size="small" style="cursor: grab">mdi-drag-vertical</v-icon>
+                      <div>
+                        <div class="text-subtitle-2">推荐卡片</div>
+                        <div class="text-caption text-medium-emphasis">侧边栏底部的推荐链接卡片</div>
+                      </div>
+                    </div>
+                    <v-switch
+                      v-model="form.renderUi.sidebar.cards.featuredLink"
+                      color="primary"
+                      hide-details
+                      density="compact"
+                      inset
+                      class="flex-grow-0"
+                    />
+                  </div>
+                  <v-expand-transition>
+                    <div v-if="form.renderUi.sidebar.cards.featuredLink" class="mt-3">
+                      <v-row dense>
+                        <v-col cols="12" md="6">
+                          <v-text-field v-model="form.renderUi.sidebar.featuredLink.title" label="推荐卡片标题" />
+                        </v-col>
+                        <v-col cols="12" md="6">
+                          <v-text-field v-model="form.renderUi.sidebar.featuredLink.description" label="推荐卡片描述" />
+                        </v-col>
+                      </v-row>
+                    </div>
+                  </v-expand-transition>
+                </template>
+
+                <!-- 标签池 -->
+                <template v-else-if="element === 'tagPool'">
+                  <div class="d-flex align-center justify-space-between">
+                    <div class="d-flex align-center ga-2">
+                      <v-icon class="drag-handle text-medium-emphasis" size="small" style="cursor: grab">mdi-drag-vertical</v-icon>
+                      <div>
+                        <div class="text-subtitle-2">标签池卡片</div>
+                        <div class="text-caption text-medium-emphasis">
+                          展示各分类与标签及其文章数量，颜色在「分类与标签」页面配置
+                        </div>
+                      </div>
+                    </div>
+                    <v-switch
+                      v-model="form.renderUi.sidebar.cards.tagPool"
+                      color="primary"
+                      hide-details
+                      density="compact"
+                      inset
+                      class="flex-grow-0"
+                    />
+                  </div>
+                </template>
+              </div>
+            </template>
+          </draggable>
         </v-window-item>
 
         <!-- 页面文案 -->
@@ -299,9 +403,12 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue'
+import draggable from 'vuedraggable'
+import type { SidebarCardKey } from '@server/lib/site-config-schema'
 import ColorField from '../../components/form/ColorField.vue'
 import LinkListEditor from '../../components/form/LinkListEditor.vue'
 import BadgeListEditor from '../../components/form/BadgeListEditor.vue'
+import PlaylistEditor from '../../components/form/PlaylistEditor.vue'
 import { api } from '../../server'
 
 type GradientPreset = 'rainbow' | 'accent' | 'sunset' | 'ocean' | 'aurora' | 'candy' | 'mtf' | 'mtf-soft'
@@ -367,7 +474,15 @@ function createDefaultForm() {
         },
       },
       sidebar: {
+        cards: {
+          profile: true,
+          nowPlaying: true,
+          featuredLink: true,
+          tagPool: true,
+        },
+        cardOrder: ['profile', 'nowPlaying', 'featuredLink', 'tagPool'] as SidebarCardKey[],
         nowPlayingLabel: '',
+        playlist: [] as { title: string; audioUrl: string; coverUrl: string }[],
         featuredLink: {
           title: '',
           description: '',

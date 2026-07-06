@@ -1,4 +1,4 @@
-import { createResource, For, Show } from 'solid-js'
+import { createResource, For, Show, Suspense } from 'solid-js'
 import { useApi } from '../../lib/api'
 import './TagPoolCard.scss'
 
@@ -30,19 +30,23 @@ export default function TagPoolCard() {
   })
 
   return (
-    <Show when={(entries()?.length ?? 0) > 0}>
-      <div class="tag-pool-card">
-        <div class="tag-pool-list">
-          <For each={entries()}>
-            {(entry: PoolEntry) => (
-              <span class="tag-pool-item" style={{ '--tag-c': entry.color || 'var(--accent)' }}>
-                <span class="tag-pool-name">{entry.name}</span>
-                <span class="tag-pool-count">{entry.postCount}</span>
-              </span>
-            )}
-          </For>
+    // 自带 Suspense 边界，避免数据加载挂起 App 顶层包裹页面过渡的 Suspense，
+    // 否则每次路由切换都会打断 Transition 导致页面无法跳转
+    <Suspense>
+      <Show when={(entries()?.length ?? 0) > 0}>
+        <div class="tag-pool-card">
+          <div class="tag-pool-list">
+            <For each={entries()}>
+              {(entry: PoolEntry) => (
+                <span class="tag-pool-item" style={{ '--tag-c': entry.color || 'var(--accent)' }}>
+                  <span class="tag-pool-name">{entry.name}</span>
+                  <span class="tag-pool-count">{entry.postCount}</span>
+                </span>
+              )}
+            </For>
+          </div>
         </div>
-      </div>
-    </Show>
+      </Show>
+    </Suspense>
   )
 }

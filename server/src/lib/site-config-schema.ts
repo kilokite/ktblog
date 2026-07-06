@@ -23,6 +23,46 @@ export const profileBadgeSchema = z.object({
   rounded: z.boolean().default(true),
 })
 
+/** 音乐卡片歌单中的一首歌 */
+export const musicTrackSchema = z.object({
+  title: z.string().default(''),
+  audioUrl: z.string().default(''),
+  coverUrl: z.string().default(''),
+})
+
+/** 侧边栏卡片标识，用于启用开关与排序 */
+export const sidebarCardKeys = ['profile', 'nowPlaying', 'featuredLink', 'tagPool'] as const
+
+/** 侧边栏各卡片的启用开关 */
+export const sidebarCardsSchema = z.object({
+  profile: z.boolean().default(true),
+  nowPlaying: z.boolean().default(true),
+  featuredLink: z.boolean().default(true),
+  tagPool: z.boolean().default(true),
+})
+
+const DEFAULT_SIDEBAR_CARDS = {
+  profile: true,
+  nowPlaying: true,
+  featuredLink: true,
+  tagPool: true,
+}
+
+const DEFAULT_SIDEBAR_CARD_ORDER = [...sidebarCardKeys]
+
+/**
+ * 侧边栏卡片顺序。
+ * 解析时会去重并补全缺失的卡片，保证结果恰好包含全部卡片各一次。
+ */
+export const sidebarCardOrderSchema = z
+  .array(z.enum(sidebarCardKeys))
+  .default(DEFAULT_SIDEBAR_CARD_ORDER)
+  .transform((order) => {
+    const unique = order.filter((key, i) => order.indexOf(key) === i)
+    const missing = sidebarCardKeys.filter((key) => !unique.includes(key))
+    return [...unique, ...missing]
+  })
+
 const DEFAULT_HERO = {
   title: 'Kilokite Blog',
   subtitle: '后来喝中药调好了',
@@ -133,7 +173,10 @@ const DEFAULT_RENDER_UI = {
     gradientBar: DEFAULT_FOOTER_GRADIENT_BAR,
   },
   sidebar: {
+    cards: DEFAULT_SIDEBAR_CARDS,
+    cardOrder: DEFAULT_SIDEBAR_CARD_ORDER,
     nowPlayingLabel: 'Now Playing',
+    playlist: [] as z.infer<typeof musicTrackSchema>[],
     featuredLink: DEFAULT_FEATURED_LINK,
     badges: [] as z.infer<typeof profileBadgeSchema>[],
   },
@@ -162,7 +205,10 @@ export const renderUiSchema = z.object({
     gradientBar: footerGradientBarSchema.default(DEFAULT_FOOTER_GRADIENT_BAR),
   }).default(DEFAULT_RENDER_UI.footer),
   sidebar: z.object({
+    cards: sidebarCardsSchema.default(DEFAULT_SIDEBAR_CARDS),
+    cardOrder: sidebarCardOrderSchema,
     nowPlayingLabel: z.string().default('Now Playing'),
+    playlist: z.array(musicTrackSchema).default([]),
     featuredLink: featuredLinkSchema.default(DEFAULT_FEATURED_LINK),
     badges: z.array(profileBadgeSchema).default([]),
   }).default(DEFAULT_RENDER_UI.sidebar),
@@ -198,6 +244,9 @@ export type FooterGradientBar = z.infer<typeof footerGradientBarSchema>
 export type FooterGradientPreset = (typeof footerGradientPresets)[number]
 export type FeaturedLink = z.infer<typeof featuredLinkSchema>
 export type ProfileBadge = z.infer<typeof profileBadgeSchema>
+export type SidebarCards = z.infer<typeof sidebarCardsSchema>
+export type SidebarCardKey = (typeof sidebarCardKeys)[number]
+export type MusicTrack = z.infer<typeof musicTrackSchema>
 export type ProfileItem = z.infer<typeof profileItemSchema>
 export type ProfileTag = z.infer<typeof profileTagSchema>
 export type ProfileContentBlock = z.infer<typeof profileContentBlockSchema>

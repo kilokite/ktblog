@@ -1,3 +1,5 @@
+import { For, Show, type JSX } from 'solid-js'
+import type { SidebarCardKey } from '@server/lib/site-config-schema'
 import ProfileCard from './ProfileCard'
 import NowPlayingCard from './NowPlayingCard'
 import LinkCard from './LinkCard'
@@ -7,16 +9,25 @@ import './Sidebar.scss'
 
 export default function Sidebar() {
   const siteConfig = useSiteConfig()
+  const cards = () => siteConfig().renderUi.sidebar.cards
 
-  return (
-    <aside class="sidebar">
-      <ProfileCard />
-      <NowPlayingCard />
+  const renderCard: Record<SidebarCardKey, () => JSX.Element> = {
+    profile: () => <ProfileCard />,
+    nowPlaying: () => <NowPlayingCard />,
+    featuredLink: () => (
       <LinkCard
         title={siteConfig().renderUi.sidebar.featuredLink.title}
         description={siteConfig().renderUi.sidebar.featuredLink.description}
       />
-      <TagPoolCard />
+    ),
+    tagPool: () => <TagPoolCard />,
+  }
+
+  return (
+    <aside class="sidebar">
+      <For each={siteConfig().renderUi.sidebar.cardOrder}>
+        {(key) => <Show when={cards()[key]}>{renderCard[key]()}</Show>}
+      </For>
     </aside>
   )
 }
