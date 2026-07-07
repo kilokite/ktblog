@@ -33,8 +33,8 @@ function createEmptySiteConfig(): SiteConfig {
         badges: [],
       },
       pages: {
-        archive: { title: '', countTemplate: '' },
-        profile: { backgroundUrl: '', content: [] },
+        archive: { title: '', countTemplate: '', yearImages: [] },
+        profile: { backgroundUrl: '', description: '', content: [] },
       },
       messages: { noPosts: '', postNotFound: '' },
     },

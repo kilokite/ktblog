@@ -4,6 +4,7 @@ import type { ProfileContentBlock } from '@server/lib/site-config-schema'
 import ProfileItemList from '../components/profile/ProfileItemList'
 import ProfileTagList from '../components/profile/ProfileTagList'
 import ProfileSectionTitle from '../components/profile/ProfileSectionTitle'
+import ProfileColumnList from '../components/profile/ProfileColumnList'
 import './Profile.scss'
 
 function ContentBlock(props: { block: ProfileContentBlock }) {
@@ -27,6 +28,12 @@ function ContentBlock(props: { block: ProfileContentBlock }) {
           return <ProfileSectionTitle text={block.text} />
         }}
       </Match>
+      <Match when={props.block.type === 'column-list' && props.block}>
+        {(b) => {
+          const block = b() as Extract<ProfileContentBlock, { type: 'column-list' }>
+          return <ProfileColumnList columns={block.columns} />
+        }}
+      </Match>
     </Switch>
   )
 }
@@ -43,7 +50,7 @@ export default function Profile() {
             style={{ 'background-image': `url(${siteConfig().avatarUrl})` }}
           />
           <h1 class="profile-info-name">{siteConfig().nickname}</h1>
-          <div class="profile-info-desc">{siteConfig().description}</div>
+          <div class="profile-info-desc">{siteConfig().renderUi.pages.profile.description}</div>
         </div>
         <div class="profile-content">
           <For each={siteConfig().renderUi.pages.profile.content}>

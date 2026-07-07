@@ -368,6 +368,46 @@
 
           <v-divider class="my-4" />
 
+          <div class="d-flex align-center justify-space-between">
+            <div>
+              <div class="text-subtitle-2">年份图片</div>
+              <div class="text-caption text-medium-emphasis">
+                归档页中匹配到的年份将以图片代替文字显示，建议使用高度约 48px 的透明背景图片
+              </div>
+            </div>
+            <v-btn variant="text" color="primary" size="small" @click="addYearImage">
+              <v-icon start>mdi-plus</v-icon>
+              添加
+            </v-btn>
+          </div>
+
+          <div
+            v-if="!form.renderUi.pages.archive.yearImages.length"
+            class="text-center text-caption text-medium-emphasis py-6"
+          >
+            暂无年份图片，点击右上角“添加”创建
+          </div>
+
+          <div
+            v-for="(item, index) in form.renderUi.pages.archive.yearImages"
+            :key="index"
+            class="d-flex align-center ga-2 py-1 mt-1"
+          >
+            <v-text-field
+              v-model="item.year"
+              label="年份"
+              density="compact"
+              hide-details
+              style="max-width: 140px"
+            />
+            <v-text-field v-model="item.imageUrl" label="图片 URL" density="compact" hide-details />
+            <v-btn icon variant="text" size="small" @click="removeYearImage(index)">
+              <v-icon size="small">mdi-delete-outline</v-icon>
+            </v-btn>
+          </div>
+
+          <v-divider class="my-4" />
+
           <div class="section-header">
             <div class="text-subtitle-2">提示文案</div>
             <div class="text-caption text-medium-emphasis">各类空状态与错误提示的显示文字</div>
@@ -493,6 +533,7 @@ function createDefaultForm() {
         archive: {
           title: '',
           countTemplate: '',
+          yearImages: [] as { year: string; imageUrl: string }[],
         },
       },
       messages: {
@@ -529,6 +570,14 @@ onMounted(async () => {
   }
   loading.value = false
 })
+
+function addYearImage() {
+  form.value.renderUi.pages.archive.yearImages.push({ year: '', imageUrl: '' })
+}
+
+function removeYearImage(index: number) {
+  form.value.renderUi.pages.archive.yearImages.splice(index, 1)
+}
 
 async function save() {
   if (saving.value) return

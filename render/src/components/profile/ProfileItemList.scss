@@ -1,6 +1,7 @@
 .profile-item-list {
   display: flex;
   flex-wrap: wrap;
+  gap: 38px;
   justify-content: center;
 }
 
@@ -11,57 +12,92 @@
 }
 
 .profile-item-card {
-  aspect-ratio: 1 / 1;
+  box-sizing: border-box;
   width: 220px;
-  margin: 16px 8px;
-  border-radius: 2.5rem;
-  background: rgba(255, 255, 255, 0.11);
+  height: 220px;
+  border-radius: 40px;
+  background: #fff;
   border: 2px solid rgba(255, 255, 255, 0.18);
-  backdrop-filter: blur(20px) brightness(1);
-  padding: 28px;
+  padding: 29px 26px;
   display: flex;
   align-items: flex-start;
-  flex-direction: column;
+  overflow: hidden;
   position: relative;
   text-decoration: none;
   color: inherit;
-}
 
-@media (min-width: 1024px) {
-  .profile-item-card {
-    margin: 16px;
-    align-items: center;
+  &--wide {
+    width: 440px;
+    max-width: 100%;
   }
 }
 
+.profile-item-body {
+  width: 153px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
 .profile-item-icon {
-  width: 56px;
-  height: 56px;
-  border-radius: 30%;
+  width: 57px;
+  height: 57px;
+  border-radius: 11px;
   display: flex;
   justify-content: center;
   align-items: center;
-  margin-top: 4px;
 
   span {
-    font-size: 24px;
+    font-size: 26px;
     color: #fff;
   }
 }
 
 .profile-item-title {
-  font-weight: 700;
+  margin: 10px 0 0;
   font-size: 20px;
-  margin-top: 6px;
-  color: #eeeeee;
-}
-
-.profile-item-desc {
-  font-size: 13px;
-  color: rgba(255, 255, 255, 0.5);
+  font-weight: 700;
+  color: #191c1e;
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  max-width: 160px;
-  margin-top: 4px;
+}
+
+.profile-item-desc {
+  margin-top: 7px;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: normal;
+  color: rgba(0, 0, 0, 0.43);
+  max-width: 100%;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.profile-item-image {
+  width: 220px;
+  height: 152px;
+  margin-left: auto;
+  border-radius: 11px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+@media (max-width: 640px) {
+  .profile-item-card--wide {
+    width: 100%;
+    height: auto;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .profile-item-image {
+    width: 100%;
+    height: 152px;
+    margin-left: 0;
+  }
 }

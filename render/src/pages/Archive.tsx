@@ -53,9 +53,26 @@ function ArchiveItem(props: { post: ArchivePost }) {
 }
 
 function YearSection(props: { group: YearGroup }) {
+  const siteConfig = useSiteConfig()
+  const yearImage = () =>
+    siteConfig().renderUi.pages.archive.yearImages.find(
+      (item) => item.year === String(props.group.year) && item.imageUrl,
+    )
+
   return (
     <div class="archive-year">
-      <div class="year-label">{props.group.year}</div>
+      <Show
+        when={yearImage()}
+        fallback={<div class="year-label">{props.group.year}</div>}
+      >
+        {(img) => (
+          <img
+            class="year-label-image"
+            src={img().imageUrl}
+            alt={String(props.group.year)}
+          />
+        )}
+      </Show>
       <ul class="year-posts">
         <For each={props.group.posts}>
           {(post) => <ArchiveItem post={post} />}

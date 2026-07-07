@@ -4,6 +4,8 @@
     :label="label"
     :hint="hint"
     :persistent-hint="Boolean(hint)"
+    :density="density"
+    :hide-details="hideDetails"
     placeholder="#000000"
     @update:model-value="onInput"
   >
@@ -53,6 +55,8 @@ defineProps<{
   hint?: string
   /** 为 true 时在有值状态下显示“恢复默认”按钮，点击后清空颜色 */
   resettable?: boolean
+  density?: 'default' | 'comfortable' | 'compact'
+  hideDetails?: boolean
 }>()
 
 const emit = defineEmits<{ (e: 'update:modelValue', value: string): void }>()

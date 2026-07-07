@@ -68,11 +68,30 @@
 
 .year-label {
   font-family: var(--heading);
-  font-size: 20px;
+  font-size: 40px;
   font-weight: 700;
   color: var(--accent);
-  letter-spacing: -0.2px;
-  margin-bottom: 12px;
+  letter-spacing: -0.5px;
+  line-height: 1.1;
+  margin-bottom: 16px;
+
+  @media (max-width: 640px) {
+    font-size: 32px;
+  }
+}
+
+.year-label-image {
+  display: block;
+  height: 48px;
+  width: auto;
+  max-width: 100%;
+  object-fit: contain;
+  object-position: left center;
+  margin-bottom: 16px;
+
+  @media (max-width: 640px) {
+    height: 40px;
+  }
 }
 
 .year-posts {

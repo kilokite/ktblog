@@ -1,4 +1,4 @@
-import { For } from 'solid-js'
+import { For, Show } from 'solid-js'
 import type { ProfileItem } from '@server/lib/site-config-schema'
 import './ProfileItemList.scss'
 
@@ -6,15 +6,21 @@ function Item(props: { item: ProfileItem }) {
   return (
     <a
       class="profile-item-card"
+      classList={{ 'profile-item-card--wide': !!props.item.imageUrl }}
       href={props.item.link}
       target="_blank"
       rel="noopener noreferrer"
     >
-      <div class="profile-item-icon" style={{ 'background-color': props.item.color }}>
-        <span>{props.item.symbol}</span>
+      <div class="profile-item-body">
+        <div class="profile-item-icon" style={{ 'background-color': props.item.color }}>
+          <span>{props.item.symbol}</span>
+        </div>
+        <h2 class="profile-item-title">{props.item.title}</h2>
+        <div class="profile-item-desc">{props.item.description}</div>
       </div>
-      <h2 class="profile-item-title">{props.item.title}</h2>
-      <div class="profile-item-desc">{props.item.description}</div>
+      <Show when={props.item.imageUrl}>
+        <img class="profile-item-image" src={props.item.imageUrl} alt="" />
+      </Show>
     </a>
   )
 }

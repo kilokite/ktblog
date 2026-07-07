@@ -126,9 +126,16 @@ const DEFAULT_FEATURED_LINK = {
   description: '你所热爱的就是你的生活',
 }
 
+/** 归档页中用图片替代文字显示的年份 */
+export const archiveYearImageSchema = z.object({
+  year: z.string().default(''),
+  imageUrl: z.string().default(''),
+})
+
 const DEFAULT_ARCHIVE_PAGE = {
   title: '归档',
   countTemplate: '共 {{count}} 篇文章',
+  yearImages: [] as z.infer<typeof archiveYearImageSchema>[],
 }
 
 export const profileItemSchema = z.object({
@@ -137,6 +144,8 @@ export const profileItemSchema = z.object({
   title: z.string(),
   description: z.string(),
   link: z.string(),
+  // 可选封面图，配置后卡片展示为带图片的宽版样式
+  imageUrl: z.string().default(''),
 })
 
 export const profileTagSchema = z.object({
@@ -145,14 +154,25 @@ export const profileTagSchema = z.object({
   color: z.string(),
 })
 
+/** 个人页「专栏」卡片，label 为标题上方的角标文字（如 "128 篇文章"） */
+export const profileColumnSchema = z.object({
+  label: z.string().default(''),
+  title: z.string().default(''),
+  description: z.string().default(''),
+  imageUrl: z.string().default(''),
+  link: z.string().default(''),
+})
+
 export const profileContentBlockSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('item-list'), items: z.array(profileItemSchema) }),
   z.object({ type: z.literal('tag-list'), tags: z.array(profileTagSchema) }),
   z.object({ type: z.literal('title'), text: z.string() }),
+  z.object({ type: z.literal('column-list'), columns: z.array(profileColumnSchema) }),
 ])
 
 const DEFAULT_PROFILE_PAGE = {
   backgroundUrl: '',
+  description: '',
   content: [] as z.infer<typeof profileContentBlockSchema>[],
 }
 
@@ -216,9 +236,12 @@ export const renderUiSchema = z.object({
     archive: z.object({
       title: z.string().default('归档'),
       countTemplate: z.string().default('共 {{count}} 篇文章'),
+      yearImages: z.array(archiveYearImageSchema).default([]),
     }).default(DEFAULT_ARCHIVE_PAGE),
     profile: z.object({
       backgroundUrl: z.string().default(''),
+      // 个人页左侧的简介文字，独立于全局 description
+      description: z.string().default(''),
       content: z.array(profileContentBlockSchema).default([]),
     }).default(DEFAULT_PROFILE_PAGE),
   }).default(DEFAULT_RENDER_UI.pages),
@@ -247,8 +270,10 @@ export type ProfileBadge = z.infer<typeof profileBadgeSchema>
 export type SidebarCards = z.infer<typeof sidebarCardsSchema>
 export type SidebarCardKey = (typeof sidebarCardKeys)[number]
 export type MusicTrack = z.infer<typeof musicTrackSchema>
+export type ArchiveYearImage = z.infer<typeof archiveYearImageSchema>
 export type ProfileItem = z.infer<typeof profileItemSchema>
 export type ProfileTag = z.infer<typeof profileTagSchema>
+export type ProfileColumn = z.infer<typeof profileColumnSchema>
 export type ProfileContentBlock = z.infer<typeof profileContentBlockSchema>
 export type RenderUiConfig = z.infer<typeof renderUiSchema>
 export type SiteConfig = z.infer<typeof siteConfigSchema>
