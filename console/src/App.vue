@@ -9,8 +9,8 @@ const menus = [
 	{ title: "文章管理", icon: "mdi-post-outline", to: "/posts" },
 	{ title: "分类与标签", icon: "mdi-tag-outline", to: "/taxonomy" },
 	{ title: "个人页", icon: "mdi-account-box-outline", to: "/profile" },
+	{ title: "图标包", icon: "mdi-emoticon-outline", to: "/icon-packs" },
 	{ title: "站点设置", icon: "mdi-cog", to: "/setting" },
-	{ title: "图标包", icon: "mdi-image-multiple-outline", to: "/icon-packs" },
 	{ title: "关于", icon: "mdi-information", to: "/about" },
 ];
 

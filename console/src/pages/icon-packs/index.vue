@@ -2,20 +2,20 @@
   <div class="pa-4">
     <div class="mb-4">
       <div class="text-h6">图标包</div>
-      <div class="text-caption text-medium-emphasis">从网络下载图标包，安装后可通过 /icon-packs/包名/文件名 访问</div>
+      <div class="text-caption text-medium-emphasis">从网络下载图标包，供站点内选择图标使用</div>
     </div>
 
     <v-divider />
 
     <v-progress-linear v-if="loading" indeterminate class="mt-2" />
 
-    <v-table v-else density="compact" class="mt-2">
+    <v-table v-else density="compact">
       <thead>
         <tr>
           <th>包名</th>
           <th>状态</th>
           <th>图标数量</th>
-          <th style="width: 220px">操作</th>
+          <th style="width: 160px">操作</th>
         </tr>
       </thead>
       <tbody>
@@ -30,34 +30,23 @@
           <td>
             <v-btn
               v-if="!pack.installed"
+              icon="mdi-download"
               size="small"
-              color="primary"
               variant="text"
-              prepend-icon="mdi-download"
+              color="primary"
               :loading="installing === pack.name"
-              @click="install(pack.name)"
-            >
-              下载
-            </v-btn>
+              @click="install(pack)"
+            />
             <template v-else>
+              <v-btn icon="mdi-eye" size="small" variant="text" @click="preview(pack)" />
               <v-btn
+                icon="mdi-refresh"
                 size="small"
                 variant="text"
-                prepend-icon="mdi-eye-outline"
-                @click="browse(pack.name)"
-              >
-                查看图标
-              </v-btn>
-              <v-btn
-                size="small"
-                variant="text"
-                color="error"
-                prepend-icon="mdi-delete-outline"
-                :loading="removing === pack.name"
-                @click="remove(pack.name)"
-              >
-                删除
-              </v-btn>
+                :loading="installing === pack.name"
+                @click="install(pack)"
+              />
+              <v-btn icon="mdi-delete" size="small" variant="text" color="error" @click="remove(pack)" />
             </template>
           </td>
         </tr>
@@ -67,27 +56,21 @@
       </tbody>
     </v-table>
 
-    <div v-if="selectedUrl" class="text-caption text-medium-emphasis mt-4">
-      已选图标：{{ selectedUrl }}
-    </div>
+    <IconSelector v-model="showSelector" :pack="previewPack" />
 
-    <IconSelector
-      v-model="showSelector"
-      :initial-pack="browsePack"
-      :close-on-select="false"
-      @select="onIconSelected"
-    />
+    <v-snackbar v-model="snackbar" :color="snackbarColor" timeout="3000">
+      {{ snackbarText }}
+    </v-snackbar>
   </div>
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { ref, onMounted } from 'vue'
 import { api } from '../../server'
-import IconSelector, { type IconSelection } from '../../components/selector/IconSelector.vue'
+import IconSelector from '../../components/selector/IconSelector.vue'
 
 type PackItem = {
   name: string
-  url: string
   installed: boolean
   iconCount: number
 }
@@ -95,52 +78,56 @@ type PackItem = {
 const packs = ref<PackItem[]>([])
 const loading = ref(true)
 const installing = ref<string | null>(null)
-const removing = ref<string | null>(null)
+
 const showSelector = ref(false)
-const browsePack = ref<string | undefined>()
-const selectedUrl = ref<string | null>(null)
+const previewPack = ref<string | undefined>(undefined)
+
+const snackbar = ref(false)
+const snackbarText = ref('')
+const snackbarColor = ref('success')
+
+function notify(text: string, color = 'success') {
+  snackbarText.value = text
+  snackbarColor.value = color
+  snackbar.value = true
+}
 
 async function load() {
   loading.value = true
   const res = await api['icon-packs'].$get()
   if (res.ok) {
-    packs.value = await res.json() as PackItem[]
+    packs.value = await res.json()
   }
   loading.value = false
 }
 
-async function install(name: string) {
-  installing.value = name
-  const res = await api['icon-packs'][':name'].install.$post({ param: { name } })
+async function install(pack: PackItem) {
+  installing.value = pack.name
+  const res = await api['icon-packs'][':name'].install.$post({ param: { name: pack.name } })
+  if (res.ok) {
+    const data = await res.json()
+    notify(`「${pack.name}」安装完成，共 ${'iconCount' in data ? data.iconCount : 0} 个图标`)
+    await load()
+  } else {
+    notify(`「${pack.name}」安装失败`, 'error')
+  }
   installing.value = null
+}
+
+async function remove(pack: PackItem) {
+  if (!confirm(`确认删除图标包「${pack.name}」？`)) return
+  const res = await api['icon-packs'][':name'].$delete({ param: { name: pack.name } })
   if (res.ok) {
+    notify(`「${pack.name}」已删除`)
     await load()
   } else {
-    const data = await res.json().catch(() => ({})) as { error?: string }
-    alert(data.error ?? '下载失败')
+    notify(`「${pack.name}」删除失败`, 'error')
   }
 }
 
-async function remove(name: string) {
-  if (!confirm(`确认删除图标包「${name}」？`)) return
-  removing.value = name
-  const res = await api['icon-packs'][':name'].$delete({ param: { name } })
-  removing.value = null
-  if (res.ok) {
-    await load()
-  } else {
-    const data = await res.json().catch(() => ({})) as { error?: string }
-    alert(data.error ?? '删除失败')
-  }
-}
-
-function browse(name: string) {
-  browsePack.value = name
+function preview(pack: PackItem) {
+  previewPack.value = pack.name
   showSelector.value = true
-}
-
-function onIconSelected(icon: IconSelection) {
-  selectedUrl.value = icon.url
 }
 
 onMounted(load)

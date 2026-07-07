@@ -31,5 +31,8 @@ lerna-debug.log*
 dist/
 *.tsbuildinfo
 
+# runtime data (downloaded icon packs, etc.)
+/data/
+
 # prisma (client generated next to schema; see prisma/schema.prisma generator output)
 /generated/prisma

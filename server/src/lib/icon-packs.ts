@@ -1,228 +1,185 @@
-import fs from 'node:fs/promises'
+import fs from 'node:fs'
 import path from 'node:path'
 import AdmZip from 'adm-zip'
 
-/** 写死在代码中的可用图标包列表 */
+/** 可用图标包列表（目前写死在代码中） */
 export const AVAILABLE_ICON_PACKS = [
   {
     name: 'material',
     url: 'https://monika.jkloli.net/file/d033e22ae3-1783440990615-2cf04165-2d81-4c1d-9945-23864efba633.zip',
   },
+  {
+    name: '网络表情包',
+    url: 'https://monika.jkloli.net/file/d033e22ae3-1783443729823-304b21e2-5eda-4b8a-ab7a-cbf992ad4d75.zip'
+  }
 ] as const
 
-const ICON_EXTENSIONS = new Set(['.svg', '.png', '.webp', '.gif', '.ico'])
-const PACK_NAME_RE = /^[a-z0-9_-]+$/i
-const FILE_NAME_RE = /^[a-z0-9_.-]+$/i
+/** 图标包解压后的存储根目录 */
+export const iconPacksDir = path.resolve(import.meta.dirname, '../../data/icon-packs')
 
-export const iconPacksRoot = path.resolve(import.meta.dirname, '../../data/icon-packs')
+const IMAGE_EXTENSIONS = new Set(['.svg', '.png', '.webp', '.gif', '.ico', '.jpg', '.jpeg'])
 
-export type IconPackInfo = {
-  name: string
-  url: string
-  installed: boolean
-  iconCount: number
+/** 校验包名/文件名是否安全（不含路径分隔符与相对路径），防止路径穿越 */
+export function isSafeName(name: string): boolean {
+  return name.length > 0 && !name.includes('/') && !name.includes('\\') && !name.includes('..')
+}
+
+function packDir(name: string): string {
+  return path.join(iconPacksDir, name)
+}
+
+function isInstalled(name: string): boolean {
+  return fs.existsSync(packDir(name))
+}
+
+function listImageFiles(dir: string): string[] {
+  if (!fs.existsSync(dir)) return []
+  return fs
+    .readdirSync(dir, { withFileTypes: true })
+    .filter((e) => e.isFile() && IMAGE_EXTENSIONS.has(path.extname(e.name).toLowerCase()))
+    .map((e) => e.name)
+    .sort()
+}
+
+export type IconEntryList = {
+  /** 包内的一级分组（子文件夹），icon 为组内第一个图标文件名 */
+  groups: { name: string; icon: string | null; iconCount: number }[]
+  /** 当前层级的图标文件名 */
+  icons: string[]
 }
 
 /**
- * 校验图标包名称，防止路径穿越。
- * @param name 包名
+ * 列出包内的图标与分组。
+ * @param name 图标包名
+ * @param group 分组名（子文件夹）；不传时列出包根目录的图标与所有分组
+ * @returns 分组列表与图标文件名列表；包或分组不存在时返回空结果
  */
-export function assertValidPackName(name: string): void {
-  if (!PACK_NAME_RE.test(name)) {
-    throw new Error('invalid pack name')
+export function listIcons(name: string, group?: string): IconEntryList {
+  const empty: IconEntryList = { groups: [], icons: [] }
+  if (!isSafeName(name) || !isInstalled(name)) return empty
+
+  if (group !== undefined) {
+    if (!isSafeName(group)) return empty
+    return { groups: [], icons: listImageFiles(path.join(packDir(name), group)) }
   }
-}
 
-/**
- * 校验图标文件名，仅允许单层文件名。
- * @param file 文件名
- */
-export function assertValidFileName(file: string): void {
-  if (!FILE_NAME_RE.test(file) || file.includes('/') || file.includes('\\') || file.includes('..')) {
-    throw new Error('invalid file name')
+  const base = packDir(name)
+  const groups: IconEntryList['groups'] = []
+  const icons: string[] = []
+  for (const entry of fs.readdirSync(base, { withFileTypes: true })) {
+    if (entry.isDirectory()) {
+      const files = listImageFiles(path.join(base, entry.name))
+      groups.push({ name: entry.name, icon: files[0] ?? null, iconCount: files.length })
+    } else if (IMAGE_EXTENSIONS.has(path.extname(entry.name).toLowerCase())) {
+      icons.push(entry.name)
+    }
   }
+  groups.sort((a, b) => a.name.localeCompare(b.name))
+  icons.sort()
+  return { groups, icons }
 }
 
 /**
- * 根据扩展名返回 Content-Type。
- * @param file 文件名
+ * 列出所有可用图标包及其安装状态。
+ * @returns 包含名称、是否安装、图标数量（含分组内）的数组
  */
-export function getIconContentType(file: string): string {
-  const ext = path.extname(file).toLowerCase()
-  switch (ext) {
-    case '.svg':
-      return 'image/svg+xml'
-    case '.png':
-      return 'image/png'
-    case '.webp':
-      return 'image/webp'
-    case '.gif':
-      return 'image/gif'
-    case '.ico':
-      return 'image/x-icon'
-    default:
-      return 'application/octet-stream'
-  }
+export function listPacks() {
+  return AVAILABLE_ICON_PACKS.map((pack) => {
+    const installed = isInstalled(pack.name)
+    let iconCount = 0
+    if (installed) {
+      const { groups, icons } = listIcons(pack.name)
+      iconCount = icons.length + groups.reduce((sum, g) => sum + g.iconCount, 0)
+    }
+    return { name: pack.name, installed, iconCount }
+  })
 }
 
 /**
- * 返回图标文件的绝对路径；文件不存在时返回 null。
- * @param pack 包名
- * @param file 文件名
+ * 下载并安装图标包：拉取 zip、解压到存储目录，只保留图片文件。
+ * 若 zip 内所有条目共享同一个根目录，则先剥离该根目录；
+ * 剥离后保留一级子文件夹作为图标分组，更深的层级拍平到所属分组。
+ * @param name 图标包名，必须在 AVAILABLE_ICON_PACKS 中
+ * @returns 安装后的图标数量
  */
-export async function resolveIconFile(pack: string, file: string): Promise<string | null> {
-  assertValidPackName(pack)
-  assertValidFileName(file)
-  const filePath = path.join(iconPacksRoot, pack, file)
-  const resolved = path.resolve(filePath)
-  const packDir = path.resolve(iconPacksRoot, pack)
-  if (!resolved.startsWith(packDir + path.sep)) return null
-  try {
-    const stat = await fs.stat(resolved)
-    return stat.isFile() ? resolved : null
-  } catch {
-    return null
-  }
-}
-
-/**
- * 生成图标的固定访问 URL。
- * @param pack 包名
- * @param file 文件名
- */
-export function buildIconUrl(pack: string, file: string): string {
-  return `/icon-packs/${encodeURIComponent(pack)}/${encodeURIComponent(file)}`
-}
-
-function getPackDir(name: string): string {
-  assertValidPackName(name)
-  return path.join(iconPacksRoot, name)
-}
-
-async function isInstalled(name: string): Promise<boolean> {
-  try {
-    const stat = await fs.stat(getPackDir(name))
-    return stat.isDirectory()
-  } catch {
-    return false
-  }
-}
-
-async function countIcons(name: string): Promise<number> {
-  if (!(await isInstalled(name))) return 0
-  const files = await fs.readdir(getPackDir(name))
-  return files.filter((f) => ICON_EXTENSIONS.has(path.extname(f).toLowerCase())).length
-}
-
-/**
- * 列出所有可用图标包及安装状态。
- */
-export async function listPacks(): Promise<IconPackInfo[]> {
-  return Promise.all(
-    AVAILABLE_ICON_PACKS.map(async (pack) => ({
-      name: pack.name,
-      url: pack.url,
-      installed: await isInstalled(pack.name),
-      iconCount: await countIcons(pack.name),
-    })),
-  )
-}
-
-/**
- * 列出已安装包内的图标文件名。
- * @param name 包名
- */
-export async function listIcons(name: string): Promise<string[]> {
-  if (!(await isInstalled(name))) {
-    throw new Error('pack not installed')
-  }
-  const files = await fs.readdir(getPackDir(name))
-  return files
-    .filter((f) => ICON_EXTENSIONS.has(path.extname(f).toLowerCase()))
-    .sort((a, b) => a.localeCompare(b))
-}
-
-/**
- * 若 zip 内所有条目共享同一顶层目录，则去掉该前缀。
- * @param entryNames zip 内条目路径列表
- */
-function detectRootPrefix(entryNames: string[]): string {
-  const normalized = entryNames
-    .map((n) => n.replace(/\\/g, '/'))
-    .filter((n) => n.length > 0)
-
-  if (!normalized.length) return ''
-
-  const firstSegments = normalized.map((n) => n.split('/')[0])
-  const root = firstSegments[0]
-  const allShareRoot = normalized.every((n) => n.startsWith(`${root}/`) || n === root)
-  const hasNested = normalized.some((n) => n.includes('/'))
-
-  return allShareRoot && hasNested ? `${root}/` : ''
-}
-
-/**
- * 从网络下载 zip 并解压到本地图标包目录。
- * @param name 包名
- */
-export async function installPack(name: string): Promise<{ name: string; iconCount: number }> {
+export async function installPack(name: string): Promise<number> {
   const pack = AVAILABLE_ICON_PACKS.find((p) => p.name === name)
-  if (!pack) throw new Error('pack not found')
-
-  assertValidPackName(name)
-  const packDir = getPackDir(name)
-  await fs.mkdir(iconPacksRoot, { recursive: true })
+  if (!pack) throw new Error(`unknown icon pack: ${name}`)
 
   const res = await fetch(pack.url)
   if (!res.ok) throw new Error(`download failed: ${res.status}`)
-
   const buffer = Buffer.from(await res.arrayBuffer())
+
   const zip = new AdmZip(buffer)
-  const entries = zip.getEntries().filter((e) => !e.isDirectory)
+  const files = zip.getEntries().filter((e) => !e.isDirectory)
 
-  if (!entries.length) throw new Error('zip is empty')
+  // 检测所有条目是否包在同一个根目录里（常见的 zip 打包方式）
+  const relPaths = files.map((e) => e.entryName.replaceAll('\\', '/'))
+  const firstSegment = relPaths[0]?.split('/')[0]
+  const hasCommonRoot =
+    !!firstSegment &&
+    relPaths.every((p) => p.includes('/') && p.split('/')[0] === firstSegment)
 
-  const entryNames = entries.map((e) => e.entryName)
-  const rootPrefix = detectRootPrefix(entryNames)
+  const dir = packDir(name)
+  fs.rmSync(dir, { recursive: true, force: true })
+  fs.mkdirSync(dir, { recursive: true })
 
-  const tempDir = path.join(iconPacksRoot, `.tmp-${name}-${Date.now()}`)
-  await fs.mkdir(tempDir, { recursive: true })
+  let count = 0
+  for (let i = 0; i < files.length; i++) {
+    let rel = relPaths[i]
+    if (hasCommonRoot) rel = rel.slice(firstSegment.length + 1)
 
-  try {
-    for (const entry of entries) {
-      const relative = entry.entryName.replace(/\\/g, '/')
-      const stripped = rootPrefix && relative.startsWith(rootPrefix)
-        ? relative.slice(rootPrefix.length)
-        : relative
+    const parts = rel.split('/').filter(Boolean)
+    if (!parts.length) continue
+    const fileName = parts[parts.length - 1]
+    if (!isSafeName(fileName)) continue
+    if (!IMAGE_EXTENSIONS.has(path.extname(fileName).toLowerCase())) continue
 
-      if (!stripped || stripped.includes('/')) continue
+    // 一级子文件夹作为分组，更深层级拍平进该分组
+    const group = parts.length >= 2 ? parts[0] : null
+    if (group && !isSafeName(group)) continue
 
-      const ext = path.extname(stripped).toLowerCase()
-      if (!ICON_EXTENSIONS.has(ext)) continue
-
-      assertValidFileName(stripped)
-      await fs.writeFile(path.join(tempDir, stripped), entry.getData())
-    }
-
-    const saved = await fs.readdir(tempDir)
-    if (!saved.length) throw new Error('no icon files found in zip')
-
-    await fs.rm(packDir, { recursive: true, force: true })
-    await fs.rename(tempDir, packDir)
-
-    return { name, iconCount: saved.length }
-  } finally {
-    await fs.rm(tempDir, { recursive: true, force: true })
+    const targetDir = group ? path.join(dir, group) : dir
+    fs.mkdirSync(targetDir, { recursive: true })
+    fs.writeFileSync(path.join(targetDir, fileName), files[i].getData())
+    count++
   }
+  return count
 }
 
 /**
- * 卸载已安装的图标包。
- * @param name 包名
+ * 卸载图标包（删除解压目录）。
+ * @param name 图标包名
  */
-export async function removePack(name: string): Promise<void> {
-  const pack = AVAILABLE_ICON_PACKS.find((p) => p.name === name)
-  if (!pack) throw new Error('pack not found')
-  if (!(await isInstalled(name))) throw new Error('pack not installed')
-  await fs.rm(getPackDir(name), { recursive: true, force: true })
+export function removePack(name: string): void {
+  if (!isSafeName(name)) throw new Error(`invalid pack name: ${name}`)
+  fs.rmSync(packDir(name), { recursive: true, force: true })
+}
+
+/**
+ * 校验并归一化 hex 颜色。
+ * @param input 颜色字符串，支持 3/4/6/8 位 hex，可省略前导 #
+ * @returns 归一化后的 `#xxxxxx` 形式；非法输入返回 null
+ */
+export function normalizeHexColor(input: string): string | null {
+  const hex = input.startsWith('#') ? input.slice(1) : input
+  if (!/^[0-9a-fA-F]+$/.test(hex)) return null
+  if (![3, 4, 6, 8].includes(hex.length)) return null
+  return `#${hex.toLowerCase()}`
+}
+
+/**
+ * 给 SVG 染色：替换 currentColor，并在根元素上设置 fill（覆盖原有根级 fill）。
+ * 子元素显式声明的 fill（如多色图标）不会被修改。
+ * @param svg SVG 源码
+ * @param color 归一化后的 hex 颜色
+ * @returns 染色后的 SVG 源码
+ */
+export function colorizeSvg(svg: string, color: string): string {
+  return svg
+    .replaceAll('currentColor', color)
+    .replace(/<svg\b([^>]*)>/, (_match, attrs: string) => {
+      const cleaned = attrs.replace(/\s*fill="[^"]*"/, '')
+      return `<svg${cleaned} fill="${color}">`
+    })
 }

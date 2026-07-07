@@ -1,42 +1,38 @@
 import { Hono } from 'hono'
+import { zValidator } from '@hono/zod-validator'
+import { z } from 'zod'
 import { authMiddleware } from '../middleware/auth.js'
-import {
-  installPack,
-  listIcons,
-  listPacks,
-  removePack,
-} from '../lib/icon-packs.js'
+import { installPack, listIcons, listPacks, removePack, isSafeName } from '../lib/icon-packs.js'
+
+const iconsQuery = z.object({
+  /** 分组名（包内一级子文件夹）；不传时返回根目录图标与分组列表 */
+  group: z.string().optional(),
+})
 
 const iconPacks = new Hono()
-  .get('/', authMiddleware, async (c) => {
-    return c.json(await listPacks())
+  .get('/', authMiddleware, (c) => {
+    return c.json(listPacks())
   })
-  .get('/:name/icons', authMiddleware, async (c) => {
-    try {
-      const icons = await listIcons(c.req.param('name'))
-      return c.json(icons)
-    } catch (e) {
-      const message = e instanceof Error ? e.message : 'failed to list icons'
-      return c.json({ error: message }, 400)
-    }
+  .get('/:name/icons', authMiddleware, zValidator('query', iconsQuery), (c) => {
+    const name = c.req.param('name')
+    if (!isSafeName(name)) return c.json({ error: 'invalid pack name' }, 400)
+    const { group } = c.req.valid('query')
+    return c.json(listIcons(name, group))
   })
   .post('/:name/install', authMiddleware, async (c) => {
+    const name = c.req.param('name')
     try {
-      const result = await installPack(c.req.param('name'))
-      return c.json(result, 201)
+      const iconCount = await installPack(name)
+      return c.json({ success: true, iconCount })
     } catch (e) {
-      const message = e instanceof Error ? e.message : 'install failed'
-      return c.json({ error: message }, 400)
+      return c.json({ error: e instanceof Error ? e.message : 'install failed' }, 400)
     }
   })
-  .delete('/:name', authMiddleware, async (c) => {
-    try {
-      await removePack(c.req.param('name'))
-      return c.json({ success: true })
-    } catch (e) {
-      const message = e instanceof Error ? e.message : 'remove failed'
-      return c.json({ error: message }, 400)
-    }
+  .delete('/:name', authMiddleware, (c) => {
+    const name = c.req.param('name')
+    if (!isSafeName(name)) return c.json({ error: 'invalid pack name' }, 400)
+    removePack(name)
+    return c.json({ success: true })
   })
 
 export default iconPacks
