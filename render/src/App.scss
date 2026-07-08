@@ -130,6 +130,35 @@
   }
 }
 
+// 分类/标签列表页：320px 矮背景，隐藏居中标题（页面自绘左对齐标题压在背景上）
+.layout-compact {
+  .hero {
+    height: 320px;
+  }
+
+  .hero-title {
+    height: 266px; // 320 - 54
+    opacity: 0;
+    visibility: hidden;
+  }
+
+  .page-content {
+    margin-top: -266px;
+  }
+
+  @media (max-width: 1024px) {
+    .hero { height: 280px; }
+    .hero-title { height: 226px; }
+    .page-content { margin-top: -226px; }
+  }
+
+  @media (max-width: 640px) {
+    .hero { height: 240px; }
+    .hero-title { height: 186px; }
+    .page-content { margin-top: -186px; }
+  }
+}
+
 .layout-profile {
   .hero {
     height: 100vh;

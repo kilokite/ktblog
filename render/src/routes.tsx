@@ -5,6 +5,7 @@ const PostList = lazy(() => import('./pages/PostList'))
 const PostDetail = lazy(() => import('./pages/PostDetail'))
 const Archive = lazy(() => import('./pages/Archive'))
 const Profile = lazy(() => import('./pages/Profile'))
+const FilteredPostList = lazy(() => import('./pages/FilteredPostList'))
 
 export function Routes() {
   return (
@@ -13,6 +14,8 @@ export function Routes() {
       <Route path="/post/:slug" component={PostDetail} />
       <Route path="/archive" component={Archive} />
       <Route path="/profile" component={Profile} />
+      <Route path="/tag/:slug" component={FilteredPostList} />
+      <Route path="/category/:slug" component={FilteredPostList} />
     </>
   )
 }

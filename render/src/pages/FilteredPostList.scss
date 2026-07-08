@@ -1,0 +1,42 @@
+// 压在 hero 背景图上的左对齐大标题区域，
+// 高度 = 紧凑 hero 高度(320px) - 导航栏高度(54px)，与 App.scss 的 .layout-compact 保持一致
+.filtered-hero {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: 266px;
+  max-width: 1200px;
+  margin: 0 auto 26px;
+  width: 100%;
+
+  h1 {
+    font-family: 'Noto Serif SC', 'Noto Serif', serif;
+    font-size: 43px;
+    font-weight: 900;
+    line-height: 50px;
+    color: #fff;
+    margin: 0;
+    letter-spacing: normal;
+  }
+
+  @media (max-width: 1024px) {
+    height: 226px;
+    padding: 0 20px;
+    margin-bottom: 24px;
+
+    h1 {
+      font-size: 34px;
+      line-height: 42px;
+    }
+  }
+
+  @media (max-width: 640px) {
+    height: 186px;
+    padding: 0 12px;
+
+    h1 {
+      font-size: 28px;
+      line-height: 36px;
+    }
+  }
+}

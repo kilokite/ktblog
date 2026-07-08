@@ -21,6 +21,7 @@
     padding: 5px 11px;
     border-radius: 9px;
     background: color-mix(in srgb, var(--tag-c) 9%, transparent);
+    text-decoration: none;
     transition: background 0.15s;
 
     &:hover {
