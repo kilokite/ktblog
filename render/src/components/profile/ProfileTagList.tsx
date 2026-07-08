@@ -1,12 +1,15 @@
-import { For } from 'solid-js'
+import { For, Show } from 'solid-js'
 import type { ProfileTag } from '@server/lib/site-config-schema'
+import { symbolIconUrl } from '../../lib/utils'
 import './ProfileTagList.scss'
 
 function Tag(props: { tag: ProfileTag }) {
   return (
     <div class="profile-tag">
       <span class="profile-tag-symbol" style={{ color: props.tag.color }}>
-        {props.tag.symbol}
+        <Show when={symbolIconUrl(props.tag.symbol)} fallback={props.tag.symbol}>
+          {(url) => <img src={url()} alt="" />}
+        </Show>
       </span>
       <span class="profile-tag-text" style={{ color: props.tag.color }}>
         {props.tag.text}

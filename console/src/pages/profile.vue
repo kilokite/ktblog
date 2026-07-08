@@ -107,7 +107,11 @@
                     <v-icon class="entry-drag-handle text-medium-emphasis mt-2" size="small" style="cursor: grab">mdi-drag-vertical</v-icon>
                     <div class="flex-grow-1">
                       <div class="d-flex ga-2">
-                        <v-text-field v-model="item.symbol" label="符号" density="compact" hide-details style="max-width: 88px" />
+                        <v-btn variant="outlined" class="symbol-btn" @click="openIconSelector(item)">
+                          <img v-if="symbolIconUrl(item.symbol)" :src="symbolIconUrl(item.symbol)!" alt="" />
+                          <span v-else-if="item.symbol">{{ item.symbol }}</span>
+                          <v-icon v-else class="text-medium-emphasis">mdi-emoticon-plus-outline</v-icon>
+                        </v-btn>
                         <ColorField v-model="item.color" label="图标底色" density="compact" hide-details />
                         <v-text-field v-model="item.title" label="标题" density="compact" hide-details />
                       </div>
@@ -140,7 +144,11 @@
                 <template #item="{ element: tag, index: i }">
                   <div class="d-flex align-center ga-2 py-1">
                     <v-icon class="entry-drag-handle text-medium-emphasis" size="small" style="cursor: grab">mdi-drag-vertical</v-icon>
-                    <v-text-field v-model="tag.symbol" label="符号" density="compact" hide-details style="max-width: 88px" />
+                    <v-btn variant="outlined" class="symbol-btn" @click="openIconSelector(tag)">
+                      <img v-if="symbolIconUrl(tag.symbol)" :src="symbolIconUrl(tag.symbol)!" alt="" />
+                      <span v-else-if="tag.symbol">{{ tag.symbol }}</span>
+                      <v-icon v-else class="text-medium-emphasis">mdi-emoticon-plus-outline</v-icon>
+                    </v-btn>
                     <ColorField v-model="tag.color" label="颜色" density="compact" hide-details />
                     <v-text-field v-model="tag.text" label="文字" density="compact" hide-details />
                     <v-btn icon variant="text" size="small" @click="block.tags.splice(i, 1)">
@@ -182,6 +190,8 @@
         </template>
       </draggable>
     </div>
+
+    <IconSelector v-model="showIconSelector" @select="onIconSelect" />
   </div>
 </template>
 
@@ -189,7 +199,8 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import draggable from 'vuedraggable'
 import ColorField from '../components/form/ColorField.vue'
-import { api } from '../server'
+import IconSelector from '../components/selector/IconSelector.vue'
+import { api, serverOrigin } from '../server'
 
 type ProfileItem = { symbol: string; color: string; title: string; description: string; link: string; imageUrl: string }
 type ProfileTag = { symbol: string; text: string; color: string }
@@ -293,12 +304,34 @@ function removeBlock(index: number) {
 /** 向列表类内容块追加一个带默认值的空条目 */
 function addEntry(block: ProfileContentBlock) {
   if (block.type === 'item-list') {
-    block.items.push({ symbol: '🔗', color: '#3a6bff', title: '', description: '', link: '', imageUrl: '' })
+    block.items.push({ symbol: '', color: '#3a6bff', title: '', description: '', link: '', imageUrl: '' })
   } else if (block.type === 'tag-list') {
-    block.tags.push({ symbol: '#', text: '', color: '#5762ff' })
+    block.tags.push({ symbol: '', text: '', color: '#5762ff' })
   } else if (block.type === 'column-list') {
     block.columns.push({ label: '', title: '', description: '', imageUrl: '', link: '' })
   }
+}
+
+const showIconSelector = ref(false)
+/** 当前正在选择图标的条目（链接项或标签） */
+let iconTarget: { symbol: string } | null = null
+
+function openIconSelector(target: { symbol: string }) {
+  iconTarget = target
+  showIconSelector.value = true
+}
+
+function onIconSelect(icon: { url: string }) {
+  if (iconTarget) iconTarget.symbol = icon.url
+}
+
+/**
+ * 将符号字段解析为图标预览地址。
+ * @param symbol 符号值，图标固定链接（/icon-packs/ 开头）或普通文字
+ * @returns 图标的完整 URL；非图标链接时返回 null
+ */
+function symbolIconUrl(symbol: string) {
+  return symbol.startsWith('/icon-packs/') ? `${serverOrigin}${symbol}` : null
 }
 
 function onKeydown(e: KeyboardEvent) {
@@ -319,5 +352,18 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 
 .entry-row + .entry-row {
   border-top: 1px dashed rgba(0, 0, 0, 0.08);
+}
+
+.symbol-btn {
+  width: 40px;
+  height: 40px;
+  min-width: 40px;
+  padding: 0;
+}
+
+.symbol-btn img {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
 }
 </style>

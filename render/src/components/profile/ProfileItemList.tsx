@@ -1,5 +1,6 @@
 import { For, Show } from 'solid-js'
 import type { ProfileItem } from '@server/lib/site-config-schema'
+import { symbolIconUrl } from '../../lib/utils'
 import './ProfileItemList.scss'
 
 function Item(props: { item: ProfileItem }) {
@@ -13,7 +14,9 @@ function Item(props: { item: ProfileItem }) {
     >
       <div class="profile-item-body">
         <div class="profile-item-icon" style={{ 'background-color': props.item.color }}>
-          <span>{props.item.symbol}</span>
+          <Show when={symbolIconUrl(props.item.symbol)} fallback={<span>{props.item.symbol}</span>}>
+            {(url) => <img src={url()} alt="" />}
+          </Show>
         </div>
         <h2 class="profile-item-title">{props.item.title}</h2>
         <div class="profile-item-desc">{props.item.description}</div>

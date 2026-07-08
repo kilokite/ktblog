@@ -20,6 +20,14 @@
   font-weight: 700;
   line-height: normal;
   white-space: nowrap;
+  display: flex;
+  align-items: center;
+
+  img {
+    width: 26px;
+    height: 26px;
+    object-fit: contain;
+  }
 }
 
 .profile-tag-text {

@@ -143,9 +143,6 @@
 
   .page-content {
     margin-top: calc(-100vh + 54px);
-    visibility: hidden;
-    transform: translateY(20px);
-    animation: profile-content-in 0.3s ease 0.4s forwards;
   }
 
   @media (max-width: 1024px) {
@@ -154,17 +151,6 @@
 
   @media (max-width: 640px) {
     .hero-title { height: 206px; }
-  }
-}
-
-@keyframes profile-content-in {
-  from {
-    visibility: visible;
-    transform: translateY(20px);
-  }
-  to {
-    visibility: visible;
-    transform: translateY(0);
   }
 }
 

@@ -52,6 +52,12 @@
     font-size: 26px;
     color: #fff;
   }
+
+  img {
+    width: 32px;
+    height: 32px;
+    object-fit: contain;
+  }
 }
 
 .profile-item-title {
