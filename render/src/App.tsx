@@ -11,14 +11,25 @@ import "./App.scss";
 
 function HeroSection() {
 	const siteConfig = useSiteConfig();
+	const location = useLocation();
 	const hero = createMemo(() => siteConfig().renderUi.hero);
+	/** 个人页可覆盖背景；未配置时回退到全局 Hero 背景 */
+	const backgroundUrl = createMemo(() => {
+		if (location.pathname === "/profile") {
+			return (
+				siteConfig().renderUi.pages.profile.backgroundUrl ||
+				hero().backgroundUrl
+			);
+		}
+		return hero().backgroundUrl;
+	});
 	const accentIndex = createMemo(() =>
 		hero().accentText ? hero().title.indexOf(hero().accentText) : -1,
 	);
 
 	return (
 		<section class="hero">
-			<img class="hero-bg" src={hero().backgroundUrl} alt="" />
+			<img class="hero-bg" src={backgroundUrl()} alt="" />
 			<div class="hero-overlay">
 				<div class="hero-title">
 					<h1>
