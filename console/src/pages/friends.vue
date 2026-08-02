@@ -104,15 +104,15 @@
                   <ColorField v-model="form.descriptionColor" label="描述颜色" density="compact" hide-details resettable />
                 </v-col>
               </v-row>
-              <v-text-field
+              <IconImageField
                 v-if="form.style === 'solid'"
                 v-model="form.avatarUrl" label="头像 URL" density="comfortable"
               />
-              <v-text-field v-model="form.backgroundUrl" label="背景图 URL（可选，链接条自动毛玻璃）" density="comfortable" />
+              <IconImageField v-model="form.backgroundUrl" label="背景图 URL（可选，链接条自动毛玻璃）" density="comfortable" />
 
               <v-divider class="my-2" />
 
-              <v-text-field v-model="form.stickerUrl" label="贴纸图 URL（留空则不显示贴纸）" density="comfortable" />
+              <IconImageField v-model="form.stickerUrl" label="贴纸图 URL（留空则不显示贴纸）" density="comfortable" />
               <template v-if="form.stickerUrl">
                 <div class="text-caption text-medium-emphasis mb-1">
                   贴纸位置与大小（相对卡片的百分比）
@@ -176,6 +176,7 @@
 import { ref, computed, onMounted } from 'vue'
 import draggable from 'vuedraggable'
 import ColorField from '../components/form/ColorField.vue'
+import IconImageField from '../components/form/IconImageField.vue'
 import { api } from '../server'
 
 interface Sticker {

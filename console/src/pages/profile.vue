@@ -28,7 +28,7 @@
         <div class="text-subtitle-2">页面外观</div>
         <div class="text-caption text-medium-emphasis">页面背景与左侧信息栏的简介文字</div>
       </div>
-      <v-text-field v-model="profileConfig.backgroundUrl" label="背景图 URL" />
+      <IconImageField v-model="profileConfig.backgroundUrl" label="背景图 URL" />
       <v-textarea v-model="profileConfig.description" label="简介文字" rows="3" auto-grow />
 
       <v-divider class="my-4" />
@@ -95,7 +95,7 @@
                                 <v-text-field v-model="item.description" label="描述" density="compact" hide-details />
                                 <v-text-field v-model="item.link" label="链接" density="compact" hide-details />
                               </div>
-                              <v-text-field
+                              <IconImageField
                                 v-model="item.imageUrl"
                                 label="封面图 URL（可选，配置后显示为宽卡）"
                                 density="compact"
@@ -145,7 +145,7 @@
                               </div>
                               <v-textarea v-model="col.description" label="描述" density="compact" hide-details rows="2" auto-grow class="mt-2" />
                               <div class="d-flex ga-2 mt-2">
-                                <v-text-field v-model="col.imageUrl" label="封面图 URL" density="compact" hide-details />
+                                <IconImageField v-model="col.imageUrl" label="封面图 URL" density="compact" hide-details />
                                 <v-text-field v-model="col.link" label="链接（暂未启用跳转）" density="compact" hide-details />
                               </div>
                             </div>
@@ -203,6 +203,7 @@
 import { ref, computed, reactive, nextTick, onMounted, onUnmounted } from 'vue'
 import draggable from 'vuedraggable'
 import ColorField from '../components/form/ColorField.vue'
+import IconImageField from '../components/form/IconImageField.vue'
 import IconSelector from '../components/selector/IconSelector.vue'
 import { api, serverOrigin } from '../server'
 

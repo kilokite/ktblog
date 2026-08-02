@@ -60,7 +60,7 @@
               <v-text-field v-model="form.renderUi.hero.subtitle" label="副标题" />
             </v-col>
           </v-row>
-          <v-text-field v-model="form.renderUi.hero.backgroundUrl" label="背景图 URL" />
+          <IconImageField v-model="form.renderUi.hero.backgroundUrl" label="背景图 URL" />
 
           <v-divider class="my-4" />
 
@@ -135,7 +135,7 @@
               </v-col>
             </v-row>
           </template>
-          <v-text-field
+          <IconImageField
             v-else
             v-model="form.renderUi.footer.brand.imageUrl"
             label="署名图片 URL"
@@ -242,7 +242,7 @@
                           <v-text-field v-model="form.nickname" label="昵称" />
                         </v-col>
                         <v-col cols="12" md="6">
-                          <v-text-field v-model="form.avatarUrl" label="头像 URL" />
+                          <IconImageField v-model="form.avatarUrl" label="头像 URL" />
                         </v-col>
                       </v-row>
                       <v-textarea v-model="form.description" label="简短介绍" rows="3" auto-grow />
@@ -400,7 +400,7 @@
               hide-details
               style="max-width: 140px"
             />
-            <v-text-field v-model="item.imageUrl" label="图片 URL" density="compact" hide-details />
+            <IconImageField v-model="item.imageUrl" label="图片 URL" density="compact" hide-details />
             <v-btn icon variant="text" size="small" @click="removeYearImage(index)">
               <v-icon size="small">mdi-delete-outline</v-icon>
             </v-btn>
@@ -446,6 +446,7 @@ import { ref, computed, onMounted, onUnmounted } from 'vue'
 import draggable from 'vuedraggable'
 import type { SidebarCardKey } from '@server/lib/site-config-schema'
 import ColorField from '../../components/form/ColorField.vue'
+import IconImageField from '../../components/form/IconImageField.vue'
 import LinkListEditor from '../../components/form/LinkListEditor.vue'
 import BadgeListEditor from '../../components/form/BadgeListEditor.vue'
 import PlaylistEditor from '../../components/form/PlaylistEditor.vue'

@@ -1,11 +1,8 @@
 <template>
   <v-text-field
     :model-value="modelValue"
-    :label="label"
-    :placeholder="placeholder"
-    :density="density"
-    :hide-details="hideDetails"
     clearable
+    v-bind="$attrs"
     @update:model-value="emit('update:modelValue', $event ?? '')"
   >
     <template v-if="previewUrl" #prepend-inner>
@@ -41,13 +38,12 @@ import { serverOrigin } from '../../server'
 import IconSelector from '../selector/IconSelector.vue'
 import ImageSelector, { type ImageItem } from '../selector/ImageSelector.vue'
 
+// 多根组件无法自动透传属性，需手动把 $attrs 绑到内部输入框
+defineOptions({ inheritAttrs: false })
+
 const props = defineProps<{
   /** 图标路径（/icon-packs/…）或图片 URL */
   modelValue: string
-  label?: string
-  placeholder?: string
-  density?: 'default' | 'comfortable' | 'compact'
-  hideDetails?: boolean
 }>()
 
 const emit = defineEmits<{

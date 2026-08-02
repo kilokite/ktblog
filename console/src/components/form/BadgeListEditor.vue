@@ -22,7 +22,7 @@
           <v-img v-if="badges[index]!.imageUrl" :src="badges[index]!.imageUrl" />
           <v-icon v-else size="small" class="text-medium-emphasis">mdi-image-outline</v-icon>
         </v-avatar>
-        <v-text-field v-model="badges[index]!.imageUrl" label="图片 URL" density="compact" hide-details />
+        <IconImageField v-model="badges[index]!.imageUrl" label="图片 URL" density="compact" hide-details />
         <v-text-field v-model="badges[index]!.href" label="跳转链接（可选）" density="compact" hide-details />
         <v-text-field v-model="badges[index]!.title" label="提示文字（可选）" density="compact" hide-details style="max-width: 160px" />
         <v-tooltip text="圆角剪裁" location="top">
@@ -51,6 +51,7 @@
 
 <script setup lang="ts">
 import draggable from 'vuedraggable'
+import IconImageField from './IconImageField.vue'
 
 interface ProfileBadge {
   imageUrl: string

@@ -24,7 +24,7 @@
         </v-avatar>
         <v-text-field v-model="tracks[index]!.title" label="歌曲名" density="compact" hide-details style="max-width: 180px" />
         <v-text-field v-model="tracks[index]!.audioUrl" label="音乐文件地址" density="compact" hide-details />
-        <v-text-field v-model="tracks[index]!.coverUrl" label="封面地址（可选）" density="compact" hide-details />
+        <IconImageField v-model="tracks[index]!.coverUrl" label="封面地址（可选）" density="compact" hide-details />
         <v-btn icon variant="text" size="small" @click="remove(index)">
           <v-icon size="small">mdi-delete-outline</v-icon>
         </v-btn>
@@ -35,6 +35,7 @@
 
 <script setup lang="ts">
 import draggable from 'vuedraggable'
+import IconImageField from './IconImageField.vue'
 
 interface MusicTrack {
   title: string

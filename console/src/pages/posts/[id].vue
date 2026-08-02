@@ -132,7 +132,7 @@
 
           <!-- 封面图 -->
           <div class="text-subtitle-2 text-medium-emphasis mb-2">封面图</div>
-          <v-text-field
+          <IconImageField
             v-model="form.coverUrl"
             label="图片 URL"
             hide-details
@@ -181,6 +181,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import IconImageField from '../../components/form/IconImageField.vue'
 import { api } from '../../server'
 
 type TaxonomyItem = { id: string; name: string; slug: string }
