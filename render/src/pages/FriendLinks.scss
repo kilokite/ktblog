@@ -75,18 +75,15 @@
     align-items: center;
     justify-content: center;
     gap: 0;
-    width: 66px;
     height: 32px;
-    padding: 7px 23px;
+    padding: 7px 21px;
     box-sizing: border-box;
     border: none;
     border-radius: 16px;
     background: #1c64ff;
     overflow: hidden;
     cursor: pointer;
-    transition:
-      width var(--cta-duration) var(--cta-ease),
-      gap var(--cta-duration) var(--cta-ease);
+    transition: gap var(--cta-duration) var(--cta-ease);
 
     img {
       width: 23px;
@@ -94,7 +91,7 @@
       flex-shrink: 0;
     }
 
-    // 默认仅图标；卡片/按钮 hover 时展开为「图标 + 交换友链」
+    // 默认仅图标；靠 label 的 max-width 展开，避免固定宽度裁切文字
     .cta-button-label {
       max-width: 0;
       overflow: hidden;
@@ -123,22 +120,20 @@
     }
 
     .cta-button {
-      width: 114px;
       gap: 4px;
 
       .cta-button-label {
-        max-width: 70px;
+        max-width: 4.5em; // 「交换友链」四字
         opacity: 1;
       }
     }
   }
 
   .cta-button:focus-visible {
-    width: 114px;
     gap: 4px;
 
     .cta-button-label {
-      max-width: 70px;
+      max-width: 4.5em;
       opacity: 1;
     }
   }
