@@ -1,6 +1,6 @@
 import type { RouteSectionProps } from "@solidjs/router";
 import { useLocation } from "@solidjs/router";
-import { createMemo, Suspense, type ParentProps } from "solid-js";
+import { createMemo, Show, Suspense, type ParentProps } from "solid-js";
 import { isServer } from "solid-js/web";
 import { Transition } from "solid-transition-group";
 import Footer from "./components/Footer";
@@ -44,7 +44,13 @@ function HeroSection() {
 	);
 }
 
+/**
+ * 页面主内容区；客户端用 Transition 做路由切换动画。
+ * 以 pathname 作为 keyed 条件，确保同组件不同参数（如标签/分类互切）也会卸载并重挂载，从而触发过渡。
+ */
 function PageContent(props: ParentProps) {
+	const location = useLocation();
+
 	return (
 		<div class="page-content">
 			<Suspense>
@@ -52,7 +58,9 @@ function PageContent(props: ParentProps) {
 					props.children
 				) : (
 					<Transition name="fade" mode="outin">
-						{props.children}
+						<Show when={location.pathname} keyed>
+							{props.children}
+						</Show>
 					</Transition>
 				)}
 			</Suspense>
