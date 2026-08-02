@@ -33,16 +33,152 @@
 
       <v-divider class="my-4" />
 
-      <div class="d-flex align-center justify-space-between">
-        <div>
-          <div class="text-subtitle-2">内容块</div>
-          <div class="text-caption text-medium-emphasis">拖动左侧手柄可调整前台的显示顺序</div>
-        </div>
+      <div>
+        <div class="text-subtitle-2">内容块</div>
+        <div class="text-caption text-medium-emphasis">点击标题行展开编辑，拖动左侧手柄可调整前台的显示顺序</div>
+      </div>
+
+      <div v-if="!profileConfig.content.length" class="text-center text-caption text-medium-emphasis pt-6">
+        暂无内容块，点击下方“添加内容块”创建
+      </div>
+
+      <div ref="blockListEl" class="mt-1">
+        <draggable v-model="profileConfig.content" item-key="_idx" handle=".block-drag-handle">
+          <template #item="{ element: block, index }">
+            <div class="profile-block">
+              <v-divider v-if="index > 0" />
+
+              <div class="block-header d-flex align-center justify-space-between py-2" @click="toggleBlock(block)">
+                <div class="d-flex align-center ga-2">
+                  <v-icon class="block-drag-handle text-medium-emphasis" size="small" style="cursor: grab" @click.stop>mdi-drag-vertical</v-icon>
+                  <v-icon size="small" class="text-medium-emphasis">{{ blockTypeMeta(block.type).icon }}</v-icon>
+                  <div>
+                    <div class="text-subtitle-2">{{ blockTypeMeta(block.type).label }}</div>
+                    <div class="text-caption text-medium-emphasis">{{ blockSummary(block) }}</div>
+                  </div>
+                </div>
+                <div class="d-flex align-center">
+                  <v-btn icon variant="text" size="small" @click.stop="removeBlock(index)">
+                    <v-icon size="small">mdi-delete-outline</v-icon>
+                  </v-btn>
+                  <v-icon size="small" class="text-medium-emphasis ml-1">
+                    {{ isExpanded(block) ? 'mdi-chevron-up' : 'mdi-chevron-down' }}
+                  </v-icon>
+                </div>
+              </div>
+
+              <v-expand-transition>
+                <div v-show="isExpanded(block)">
+                  <div class="pb-4">
+                    <!-- title -->
+                    <template v-if="block.type === 'title'">
+                      <v-text-field v-model="block.text" label="标题文字" density="compact" hide-details class="entry-focus mt-1" />
+                    </template>
+
+                    <!-- item-list -->
+                    <template v-else-if="block.type === 'item-list'">
+                      <draggable v-model="block.items" item-key="_idx" handle=".entry-drag-handle">
+                        <template #item="{ element: item, index: i }">
+                          <div class="entry entry-row d-flex ga-2 py-2">
+                            <v-icon class="entry-drag-handle text-medium-emphasis mt-2" size="small" style="cursor: grab">mdi-drag-vertical</v-icon>
+                            <div class="flex-grow-1">
+                              <div class="d-flex ga-2">
+                                <v-btn variant="outlined" class="symbol-btn" @click="openIconSelector(item)">
+                                  <img v-if="symbolIconUrl(item.symbol)" :src="symbolIconUrl(item.symbol)!" alt="" />
+                                  <span v-else-if="item.symbol">{{ item.symbol }}</span>
+                                  <v-icon v-else class="text-medium-emphasis">mdi-emoticon-plus-outline</v-icon>
+                                </v-btn>
+                                <ColorField v-model="item.color" label="图标底色" density="compact" hide-details />
+                                <v-text-field v-model="item.title" label="标题" density="compact" hide-details class="entry-focus" />
+                              </div>
+                              <div class="d-flex ga-2 mt-2">
+                                <v-text-field v-model="item.description" label="描述" density="compact" hide-details />
+                                <v-text-field v-model="item.link" label="链接" density="compact" hide-details />
+                              </div>
+                              <v-text-field
+                                v-model="item.imageUrl"
+                                label="封面图 URL（可选，配置后显示为宽卡）"
+                                density="compact"
+                                hide-details
+                                class="mt-2"
+                              />
+                            </div>
+                            <v-btn icon variant="text" size="small" class="mt-1" @click="block.items.splice(i, 1)">
+                              <v-icon size="small">mdi-delete-outline</v-icon>
+                            </v-btn>
+                          </div>
+                        </template>
+                      </draggable>
+                    </template>
+
+                    <!-- tag-list -->
+                    <template v-else-if="block.type === 'tag-list'">
+                      <draggable v-model="block.tags" item-key="_idx" handle=".entry-drag-handle">
+                        <template #item="{ element: tag, index: i }">
+                          <div class="entry d-flex align-center ga-2 py-1">
+                            <v-icon class="entry-drag-handle text-medium-emphasis" size="small" style="cursor: grab">mdi-drag-vertical</v-icon>
+                            <v-btn variant="outlined" class="symbol-btn" @click="openIconSelector(tag)">
+                              <img v-if="symbolIconUrl(tag.symbol)" :src="symbolIconUrl(tag.symbol)!" alt="" />
+                              <span v-else-if="tag.symbol">{{ tag.symbol }}</span>
+                              <v-icon v-else class="text-medium-emphasis">mdi-emoticon-plus-outline</v-icon>
+                            </v-btn>
+                            <ColorField v-model="tag.color" label="颜色" density="compact" hide-details />
+                            <v-text-field v-model="tag.text" label="文字" density="compact" hide-details class="entry-focus" />
+                            <v-btn icon variant="text" size="small" @click="block.tags.splice(i, 1)">
+                              <v-icon size="small">mdi-delete-outline</v-icon>
+                            </v-btn>
+                          </div>
+                        </template>
+                      </draggable>
+                    </template>
+
+                    <!-- column-list -->
+                    <template v-else-if="block.type === 'column-list'">
+                      <draggable v-model="block.columns" item-key="_idx" handle=".entry-drag-handle">
+                        <template #item="{ element: col, index: i }">
+                          <div class="entry entry-row d-flex ga-2 py-2">
+                            <v-icon class="entry-drag-handle text-medium-emphasis mt-2" size="small" style="cursor: grab">mdi-drag-vertical</v-icon>
+                            <div class="flex-grow-1">
+                              <div class="d-flex ga-2">
+                                <v-text-field v-model="col.label" label="角标（如 128 篇文章）" density="compact" hide-details style="max-width: 200px" />
+                                <v-text-field v-model="col.title" label="标题" density="compact" hide-details class="entry-focus" />
+                              </div>
+                              <v-textarea v-model="col.description" label="描述" density="compact" hide-details rows="2" auto-grow class="mt-2" />
+                              <div class="d-flex ga-2 mt-2">
+                                <v-text-field v-model="col.imageUrl" label="封面图 URL" density="compact" hide-details />
+                                <v-text-field v-model="col.link" label="链接（暂未启用跳转）" density="compact" hide-details />
+                              </div>
+                            </div>
+                            <v-btn icon variant="text" size="small" class="mt-1" @click="block.columns.splice(i, 1)">
+                              <v-icon size="small">mdi-delete-outline</v-icon>
+                            </v-btn>
+                          </div>
+                        </template>
+                      </draggable>
+                    </template>
+
+                    <div v-if="block.type !== 'title'" class="d-flex justify-center mt-2">
+                      <v-btn variant="tonal" color="primary" size="small" @click="addEntry(block, index)">
+                        <v-icon start>mdi-plus</v-icon>
+                        {{ blockTypeMeta(block.type).addLabel }}
+                      </v-btn>
+                    </div>
+                  </div>
+                </div>
+              </v-expand-transition>
+            </div>
+          </template>
+        </draggable>
+      </div>
+
+      <v-divider v-if="profileConfig.content.length" />
+
+      <div class="d-flex justify-center mt-4 pb-4">
         <v-menu>
           <template #activator="{ props }">
-            <v-btn variant="text" color="primary" size="small" v-bind="props">
+            <v-btn variant="tonal" color="primary" v-bind="props">
               <v-icon start>mdi-plus</v-icon>
-              添加
+              添加内容块
             </v-btn>
           </template>
           <v-list density="compact">
@@ -50,145 +186,13 @@
               v-for="opt in blockTypeOptions"
               :key="opt.type"
               :title="opt.label"
+              :subtitle="opt.hint"
               :prepend-icon="opt.icon"
               @click="addBlock(opt.type)"
             />
           </v-list>
         </v-menu>
       </div>
-
-      <div v-if="!profileConfig.content.length" class="text-center text-caption text-medium-emphasis py-6">
-        暂无内容块，点击右上角“添加”创建
-      </div>
-
-      <draggable v-model="profileConfig.content" item-key="_idx" handle=".block-drag-handle">
-        <template #item="{ element: block, index }">
-          <div>
-            <v-divider v-if="index > 0" class="my-4" />
-
-            <div class="d-flex align-center justify-space-between" :class="{ 'mt-3': index === 0 }">
-              <div class="d-flex align-center ga-2">
-                <v-icon class="block-drag-handle text-medium-emphasis" size="small" style="cursor: grab">mdi-drag-vertical</v-icon>
-                <div>
-                  <div class="text-subtitle-2">{{ blockTypeMeta(block.type).label }}</div>
-                  <div class="text-caption text-medium-emphasis">{{ blockTypeMeta(block.type).hint }}</div>
-                </div>
-              </div>
-              <div class="d-flex align-center">
-                <v-btn
-                  v-if="block.type !== 'title'"
-                  variant="text"
-                  color="primary"
-                  size="small"
-                  @click="addEntry(block)"
-                >
-                  <v-icon start>mdi-plus</v-icon>
-                  {{ blockTypeMeta(block.type).addLabel }}
-                </v-btn>
-                <v-btn icon variant="text" size="small" @click="removeBlock(index)">
-                  <v-icon size="small">mdi-delete-outline</v-icon>
-                </v-btn>
-              </div>
-            </div>
-
-            <!-- title -->
-            <template v-if="block.type === 'title'">
-              <v-text-field v-model="block.text" label="标题文字" density="compact" hide-details class="mt-3" />
-            </template>
-
-            <!-- item-list -->
-            <template v-else-if="block.type === 'item-list'">
-              <div v-if="!block.items.length" class="text-center text-caption text-medium-emphasis py-4">
-                暂无链接，点击右侧“{{ blockTypeMeta(block.type).addLabel }}”创建
-              </div>
-              <draggable v-model="block.items" item-key="_idx" handle=".entry-drag-handle" class="mt-2">
-                <template #item="{ element: item, index: i }">
-                  <div class="entry-row d-flex ga-2 py-2">
-                    <v-icon class="entry-drag-handle text-medium-emphasis mt-2" size="small" style="cursor: grab">mdi-drag-vertical</v-icon>
-                    <div class="flex-grow-1">
-                      <div class="d-flex ga-2">
-                        <v-btn variant="outlined" class="symbol-btn" @click="openIconSelector(item)">
-                          <img v-if="symbolIconUrl(item.symbol)" :src="symbolIconUrl(item.symbol)!" alt="" />
-                          <span v-else-if="item.symbol">{{ item.symbol }}</span>
-                          <v-icon v-else class="text-medium-emphasis">mdi-emoticon-plus-outline</v-icon>
-                        </v-btn>
-                        <ColorField v-model="item.color" label="图标底色" density="compact" hide-details />
-                        <v-text-field v-model="item.title" label="标题" density="compact" hide-details />
-                      </div>
-                      <div class="d-flex ga-2 mt-2">
-                        <v-text-field v-model="item.description" label="描述" density="compact" hide-details />
-                        <v-text-field v-model="item.link" label="链接" density="compact" hide-details />
-                      </div>
-                      <v-text-field
-                        v-model="item.imageUrl"
-                        label="封面图 URL（可选，配置后显示为宽卡）"
-                        density="compact"
-                        hide-details
-                        class="mt-2"
-                      />
-                    </div>
-                    <v-btn icon variant="text" size="small" class="mt-1" @click="block.items.splice(i, 1)">
-                      <v-icon size="small">mdi-delete-outline</v-icon>
-                    </v-btn>
-                  </div>
-                </template>
-              </draggable>
-            </template>
-
-            <!-- tag-list -->
-            <template v-else-if="block.type === 'tag-list'">
-              <div v-if="!block.tags.length" class="text-center text-caption text-medium-emphasis py-4">
-                暂无标签，点击右侧“{{ blockTypeMeta(block.type).addLabel }}”创建
-              </div>
-              <draggable v-model="block.tags" item-key="_idx" handle=".entry-drag-handle" class="mt-2">
-                <template #item="{ element: tag, index: i }">
-                  <div class="d-flex align-center ga-2 py-1">
-                    <v-icon class="entry-drag-handle text-medium-emphasis" size="small" style="cursor: grab">mdi-drag-vertical</v-icon>
-                    <v-btn variant="outlined" class="symbol-btn" @click="openIconSelector(tag)">
-                      <img v-if="symbolIconUrl(tag.symbol)" :src="symbolIconUrl(tag.symbol)!" alt="" />
-                      <span v-else-if="tag.symbol">{{ tag.symbol }}</span>
-                      <v-icon v-else class="text-medium-emphasis">mdi-emoticon-plus-outline</v-icon>
-                    </v-btn>
-                    <ColorField v-model="tag.color" label="颜色" density="compact" hide-details />
-                    <v-text-field v-model="tag.text" label="文字" density="compact" hide-details />
-                    <v-btn icon variant="text" size="small" @click="block.tags.splice(i, 1)">
-                      <v-icon size="small">mdi-delete-outline</v-icon>
-                    </v-btn>
-                  </div>
-                </template>
-              </draggable>
-            </template>
-
-            <!-- column-list -->
-            <template v-else-if="block.type === 'column-list'">
-              <div v-if="!block.columns.length" class="text-center text-caption text-medium-emphasis py-4">
-                暂无专栏，点击右侧“{{ blockTypeMeta(block.type).addLabel }}”创建
-              </div>
-              <draggable v-model="block.columns" item-key="_idx" handle=".entry-drag-handle" class="mt-2">
-                <template #item="{ element: col, index: i }">
-                  <div class="entry-row d-flex ga-2 py-2">
-                    <v-icon class="entry-drag-handle text-medium-emphasis mt-2" size="small" style="cursor: grab">mdi-drag-vertical</v-icon>
-                    <div class="flex-grow-1">
-                      <div class="d-flex ga-2">
-                        <v-text-field v-model="col.label" label="角标（如 128 篇文章）" density="compact" hide-details style="max-width: 200px" />
-                        <v-text-field v-model="col.title" label="标题" density="compact" hide-details />
-                      </div>
-                      <v-textarea v-model="col.description" label="描述" density="compact" hide-details rows="2" auto-grow class="mt-2" />
-                      <div class="d-flex ga-2 mt-2">
-                        <v-text-field v-model="col.imageUrl" label="封面图 URL" density="compact" hide-details />
-                        <v-text-field v-model="col.link" label="链接（暂未启用跳转）" density="compact" hide-details />
-                      </div>
-                    </div>
-                    <v-btn icon variant="text" size="small" class="mt-1" @click="block.columns.splice(i, 1)">
-                      <v-icon size="small">mdi-delete-outline</v-icon>
-                    </v-btn>
-                  </div>
-                </template>
-              </draggable>
-            </template>
-          </div>
-        </template>
-      </draggable>
     </div>
 
     <IconSelector v-model="showIconSelector" @select="onIconSelect" />
@@ -196,7 +200,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, reactive, nextTick, onMounted, onUnmounted } from 'vue'
 import draggable from 'vuedraggable'
 import ColorField from '../components/form/ColorField.vue'
 import IconSelector from '../components/selector/IconSelector.vue'
@@ -228,6 +232,32 @@ const blockTypeOptions: { type: BlockType; label: string; hint: string; icon: st
 function blockTypeMeta(type: BlockType) {
   return blockTypeOptions.find((opt) => opt.type === type)!
 }
+
+/**
+ * 内容块折叠头部的摘要文字。
+ * @param block 内容块
+ * @returns 标题块返回其文字，列表块返回条目数量描述
+ */
+function blockSummary(block: ProfileContentBlock) {
+  if (block.type === 'title') return block.text || '（未填写标题）'
+  if (block.type === 'item-list') return `${block.items.length} 个链接`
+  if (block.type === 'tag-list') return `${block.tags.length} 个标签`
+  return `${block.columns.length} 个专栏`
+}
+
+/** 已展开的内容块集合，以块对象为键，拖拽排序后状态不丢失 */
+const expandedBlocks = reactive(new WeakSet<object>())
+
+function isExpanded(block: object) {
+  return expandedBlocks.has(block)
+}
+
+function toggleBlock(block: object) {
+  if (expandedBlocks.has(block)) expandedBlocks.delete(block)
+  else expandedBlocks.add(block)
+}
+
+const blockListEl = ref<HTMLElement | null>(null)
 
 const loading = ref(false)
 const loadFailed = ref(false)
@@ -285,24 +315,32 @@ async function save() {
   saveResultTimer = setTimeout(() => { saveResult.value = null }, 2000)
 }
 
+/** 在列表末尾添加内容块，自动展开并滚动到可见位置 */
 function addBlock(type: BlockType) {
+  const content = profileConfig.value.content
   if (type === 'item-list') {
-    profileConfig.value.content.push({ type: 'item-list', items: [] })
+    content.push({ type: 'item-list', items: [] })
   } else if (type === 'tag-list') {
-    profileConfig.value.content.push({ type: 'tag-list', tags: [] })
+    content.push({ type: 'tag-list', tags: [] })
   } else if (type === 'column-list') {
-    profileConfig.value.content.push({ type: 'column-list', columns: [] })
+    content.push({ type: 'column-list', columns: [] })
   } else {
-    profileConfig.value.content.push({ type: 'title', text: '' })
+    content.push({ type: 'title', text: '' })
   }
+  expandedBlocks.add(content[content.length - 1]!)
+  nextTick(() => {
+    const blocks = blockListEl.value?.querySelectorAll('.profile-block')
+    blocks?.[blocks.length - 1]?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    focusEntryField(content.length - 1)
+  })
 }
 
 function removeBlock(index: number) {
   profileConfig.value.content.splice(index, 1)
 }
 
-/** 向列表类内容块追加一个带默认值的空条目 */
-function addEntry(block: ProfileContentBlock) {
+/** 向列表类内容块追加一个带默认值的空条目，并聚焦其主输入框 */
+function addEntry(block: ProfileContentBlock, blockIndex: number) {
   if (block.type === 'item-list') {
     block.items.push({ symbol: '', color: '#3a6bff', title: '', description: '', link: '', imageUrl: '' })
   } else if (block.type === 'tag-list') {
@@ -310,6 +348,17 @@ function addEntry(block: ProfileContentBlock) {
   } else if (block.type === 'column-list') {
     block.columns.push({ label: '', title: '', description: '', imageUrl: '', link: '' })
   }
+  nextTick(() => focusEntryField(blockIndex))
+}
+
+/**
+ * 聚焦指定内容块中最后一个带 entry-focus 标记的输入框。
+ * @param blockIndex 内容块在列表中的下标
+ */
+function focusEntryField(blockIndex: number) {
+  const blockEl = blockListEl.value?.querySelectorAll('.profile-block')[blockIndex]
+  const fields = blockEl?.querySelectorAll<HTMLInputElement>('.entry-focus input')
+  fields?.[fields.length - 1]?.focus()
 }
 
 const showIconSelector = ref(false)
@@ -348,6 +397,19 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 <style scoped>
 .section-header {
   margin-bottom: 12px;
+}
+
+.block-header {
+  cursor: pointer;
+  user-select: none;
+  border-radius: 4px;
+  margin: 0 -8px;
+  padding-left: 8px;
+  padding-right: 8px;
+}
+
+.block-header:hover {
+  background: rgba(255, 255, 255, 0.04);
 }
 
 .entry-row + .entry-row {
