@@ -52,7 +52,7 @@ export default function Profile() {
           <h1 class="profile-info-name">{siteConfig().nickname}</h1>
           <div class="profile-info-desc">{siteConfig().renderUi.pages.profile.description}</div>
         </div>
-        <div class="profile-content">
+        <div class="profile-content no-overlay-scrollbar">
           <For each={siteConfig().renderUi.pages.profile.content}>
             {(block) => <ContentBlock block={block} />}
           </For>

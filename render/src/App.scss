@@ -160,6 +160,9 @@
 }
 
 .layout-profile {
+  height: 100vh;
+  overflow: hidden;
+
   .hero {
     height: 100vh;
   }
@@ -172,6 +175,13 @@
 
   .page-content {
     margin-top: calc(-100vh + 54px);
+    height: calc(100vh - 54px);
+    overflow: hidden;
+  }
+
+  // profile 页固定视口高度，不展示页脚以免撑出滚动
+  .site-footer {
+    display: none;
   }
 
   @media (max-width: 1024px) {

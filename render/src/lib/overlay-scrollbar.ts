@@ -41,6 +41,8 @@ function hasScrollOverflow(el: HTMLElement, axis: Axis) {
 
 function canScroll(el: HTMLElement, axis: Axis) {
   if (isScrollRoot(el)) return hasScrollOverflow(el, axis)
+  // 显式关闭自定义滚动条的区域（如 profile 右侧列表）
+  if (el.classList.contains('no-overlay-scrollbar')) return false
 
   const style = getComputedStyle(el)
   const overflow = axis === 'vertical' ? style.overflowY : style.overflowX
