@@ -36,7 +36,7 @@
           class="image-cell"
           @click="openPreview(item)"
         >
-          <img class="image-thumb" :src="item.url" :alt="item.filename" loading="lazy" />
+          <img class="image-thumb" :src="thumbUrl(item.url)" :alt="item.filename" loading="lazy" />
           <div class="image-overlay">
             <div class="image-overlay-name text-caption">{{ item.filename }}</div>
             <div class="image-overlay-actions">
@@ -52,7 +52,7 @@
                 size="x-small"
                 variant="text"
                 color="white"
-                @click.stop="remove(item)"
+                @click.stop="askDelete(item)"
               />
             </div>
           </div>
@@ -98,13 +98,26 @@
               size="small"
               color="error"
               prepend-icon="mdi-delete-outline"
-              @click="remove(preview)"
+              @click="askDelete(preview)"
             >
               删除
             </v-btn>
           </div>
           <div class="text-caption text-medium-emphasis mt-2 preview-url">{{ preview.url }}</div>
         </v-card-text>
+      </v-card>
+    </v-dialog>
+
+    <v-dialog v-model="deleteDialog" max-width="420">
+      <v-card title="确认删除">
+        <v-card-text>
+          确认删除图片「{{ pendingDelete?.filename }}」？OSS 上的文件也会被删除。
+        </v-card-text>
+        <v-card-actions>
+          <v-spacer />
+          <v-btn variant="text" @click="deleteDialog = false">取消</v-btn>
+          <v-btn color="error" :loading="deleting" @click="confirmDelete">删除</v-btn>
+        </v-card-actions>
       </v-card>
     </v-dialog>
 
@@ -141,6 +154,10 @@ const configLoaded = ref(false)
 
 const previewDialog = ref(false)
 const preview = ref<ImageItem | null>(null)
+
+const deleteDialog = ref(false)
+const pendingDelete = ref<ImageItem | null>(null)
+const deleting = ref(false)
 
 const snackbar = ref(false)
 const snackbarText = ref('')
@@ -251,12 +268,24 @@ async function copyUrl(item: ImageItem) {
   notify('URL 已复制')
 }
 
-async function remove(item: ImageItem) {
-  if (!confirm(`确认删除图片「${item.filename}」？OSS 上的文件也会被删除。`)) return
+/** 打开删除确认弹窗 */
+function askDelete(item: ImageItem) {
+  pendingDelete.value = item
+  deleteDialog.value = true
+}
+
+/** 确认后执行删除 */
+async function confirmDelete() {
+  const item = pendingDelete.value
+  if (!item) return
+  deleting.value = true
   const res = await api.images[':id'].$delete({ param: { id: item.id } })
+  deleting.value = false
   if (res.ok) {
     items.value = items.value.filter((i) => i.id !== item.id)
     if (preview.value?.id === item.id) previewDialog.value = false
+    deleteDialog.value = false
+    pendingDelete.value = null
     notify('已删除')
   } else {
     notify('删除失败', 'error')
@@ -271,6 +300,16 @@ async function loadConfig() {
     configured.value = Boolean(c.region && c.bucket && c.accessKeyId && c.accessKeySecret)
   }
   configLoaded.value = true
+}
+
+/**
+ * 为列表展示拼接 OSS 图片处理参数，生成缩略图 URL。
+ * @param url 原图对外访问地址
+ * @returns 带 resize/format 参数的缩略图地址
+ */
+function thumbUrl(url: string): string {
+  const sep = url.includes('?') ? '&' : '?'
+  return `${url}${sep}x-oss-process=image/resize,m_fill,w_480,h_480/format,webp`
 }
 
 /**
@@ -297,17 +336,20 @@ onMounted(loadConfig)
 
 .image-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 0;
+  border-top: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-left: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
 }
 
 .image-cell {
   position: relative;
   aspect-ratio: 1;
-  border-radius: 8px;
   overflow: hidden;
   cursor: pointer;
   background: rgba(0, 0, 0, 0.04);
+  border-right: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-bottom: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
 }
 
 .image-thumb {
