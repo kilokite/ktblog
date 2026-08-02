@@ -6,8 +6,11 @@ import {
 
 export const siteConfigPatchSchema = siteConfigSchema.partial()
 
+/** site_config 表中站点前台配置所在行的 key */
+const SITE_KEY = 'site'
+
 export async function getSiteConfig(): Promise<SiteConfig> {
-  const row = await prisma.siteConfig.findFirst()
+  const row = await prisma.siteConfig.findUnique({ where: { key: SITE_KEY } })
   return siteConfigSchema.parse(row?.data ?? {})
 }
 
@@ -20,9 +23,9 @@ export async function updateSiteConfig(
   const merged = { ...current, ...patch }
   const validated = siteConfigSchema.parse(merged)
   await prisma.siteConfig.upsert({
-    where: { id: 1 },
+    where: { key: SITE_KEY },
     update: { data: validated },
-    create: { id: 1, data: validated },
+    create: { key: SITE_KEY, data: validated },
   })
   return validated
 }

@@ -165,11 +165,28 @@ model FriendLink {
   @@map("friend_links")
 }
 
-// ── 站点配置 ─────────────────────────────────────
+// ── 站点配置（key-value：site / image-bed 等） ────
 
 model SiteConfig {
-  id   Int  @id @default(1)
+  key  String @id @db.VarChar(64)
   data Json
 
   @@map("site_config")
+}
+
+// ── 图床 ─────────────────────────────────────────
+
+model Image {
+  id        String   @id @default(cuid()) @db.Char(25)
+  /// OSS object key，对外 URL 由配置的前缀 + key 动态拼接
+  key       String   @unique @db.VarChar(191)
+  filename  String   @db.VarChar(255)
+  mimeType  String   @map("mime_type") @db.VarChar(64)
+  size      Int
+  width     Int?
+  height    Int?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([createdAt])
+  @@map("images")
 }

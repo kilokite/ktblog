@@ -8,6 +8,7 @@ import stats from './stats.js'
 import siteConfig from './site-config.js'
 import iconPacks from './icon-packs.js'
 import friendLinks from './friend-links.js'
+import images from './images.js'
 import admin from './admin.js'
 
 let num = 0
@@ -29,6 +30,7 @@ const api = new Hono()
   .route('/site-config', siteConfig)
   .route('/icon-packs', iconPacks)
   .route('/friend-links', friendLinks)
+  .route('/images', images)
   .route('/admin', admin)
 
 export type ApiType = typeof api
