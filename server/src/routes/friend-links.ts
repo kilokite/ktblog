@@ -1,0 +1,83 @@
+import { Hono } from 'hono'
+import { zValidator } from '@hono/zod-validator'
+import { z } from 'zod'
+import { prisma } from '../lib/prisma.js'
+import { authMiddleware } from '../middleware/auth.js'
+
+/** 贴纸：位置与宽度均为相对卡片尺寸的百分比（0-100），rotate 为角度 */
+const stickerSchema = z.object({
+  url: z.string().min(1).max(512),
+  x: z.number(),
+  y: z.number(),
+  width: z.number().positive(),
+  rotate: z.number().optional(),
+})
+
+/** 卡片外观配置，整体存入 friend_links.card JSON 列 */
+const cardSchema = z.object({
+  // 主题色（hex）
+  color: z.string().min(1).max(32),
+  // solid=色块卡（主题色背景+头像） / plain=白底大字卡（主题色文字）
+  style: z.enum(['solid', 'plain']),
+  avatarUrl: z.string().max(512).optional(),
+  backgroundUrl: z.string().max(512).optional(),
+  sticker: stickerSchema.optional(),
+})
+
+export type FriendLinkCard = z.infer<typeof cardSchema>
+
+const body = z.object({
+  name: z.string().min(1).max(128),
+  url: z.string().min(1).max(512),
+  description: z.string().max(255).optional(),
+  card: cardSchema,
+  sortOrder: z.number().int().optional(),
+})
+
+interface FriendLinkRow {
+  id: string
+  name: string
+  url: string
+  description: string | null
+  card: unknown
+  sortOrder: number
+}
+
+/** 把数据库行中的 card JSON 还原为带类型的结构 */
+function parseRow(row: FriendLinkRow) {
+  const { card, ...rest } = row
+  return { ...rest, card: cardSchema.parse(card) }
+}
+
+const friendLinks = new Hono()
+  .get('/', async (c) => {
+    const list = await prisma.friendLink.findMany({
+      orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+    })
+    return c.json(list.map(parseRow))
+  })
+  .post('/', authMiddleware, zValidator('json', body), async (c) => {
+    const data = c.req.valid('json')
+    const link = await prisma.friendLink.create({
+      data: { ...data, description: data.description || null },
+    })
+    return c.json(parseRow(link), 201)
+  })
+  .put('/:id', authMiddleware, zValidator('json', body.partial()), async (c) => {
+    const data = c.req.valid('json')
+    const link = await prisma.friendLink.update({
+      where: { id: c.req.param('id') },
+      data: {
+        ...data,
+        description:
+          data.description === undefined ? undefined : data.description || null,
+      },
+    })
+    return c.json(parseRow(link))
+  })
+  .delete('/:id', authMiddleware, async (c) => {
+    await prisma.friendLink.delete({ where: { id: c.req.param('id') } })
+    return c.json({ success: true })
+  })
+
+export default friendLinks

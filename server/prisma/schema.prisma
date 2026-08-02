@@ -151,6 +151,20 @@ model Reaction {
   @@map("reactions")
 }
 
+// ── 友链 ─────────────────────────────────────────
+
+model FriendLink {
+  id          String  @id @default(cuid()) @db.Char(25)
+  name        String  @db.VarChar(128)
+  url         String  @db.VarChar(512)
+  description String? @db.VarChar(255)
+  /// 卡片外观配置（主题色/样式/头像/背景图/贴纸），结构由路由层 Zod schema 校验
+  card        Json
+  sortOrder   Int     @default(0) @map("sort_order")
+
+  @@map("friend_links")
+}
+
 // ── 站点配置 ─────────────────────────────────────
 
 model SiteConfig {

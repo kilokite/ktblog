@@ -1,0 +1,129 @@
+.friend-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 32px;
+
+  @media (max-width: 640px) {
+    grid-template-columns: 1fr;
+    gap: 20px;
+  }
+}
+
+// 顶部两张功能卡（CTA / 主题色汇总）
+.friend-panel {
+  position: relative;
+  height: 181px;
+  box-sizing: border-box;
+  border-radius: 16px;
+  background: var(--card-bg);
+  overflow: hidden;
+  box-shadow: var(--shadow);
+}
+
+// ── 卡 1：交换友链 CTA ──
+.friend-cta-card {
+  h2 {
+    position: absolute;
+    left: 86px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 225px;
+    margin: 0;
+    font-family: var(--heading);
+    font-size: 40px;
+    font-weight: 900;
+    line-height: 51px;
+    color: #242424;
+  }
+
+  // 左侧装饰圆环（溢出裁剪，只露出弧形）
+  .cta-circle {
+    position: absolute;
+    width: 147px;
+    height: 147px;
+    border-radius: 50%;
+    box-sizing: border-box;
+    pointer-events: none;
+  }
+
+  .cta-circle-blue {
+    left: -65px;
+    top: -50px;
+    border: 26px solid #1c64ff;
+  }
+
+  .cta-circle-yellow {
+    left: -96px;
+    top: 17px;
+    border: 26px solid #ffcf24;
+  }
+
+  .cta-button {
+    position: absolute;
+    right: 20px;
+    bottom: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0;
+    height: 32px;
+    padding: 7px 21px;
+    box-sizing: border-box;
+    border: none;
+    border-radius: 16px;
+    background: #1c64ff;
+    cursor: pointer;
+    transition: background 0.25s ease;
+
+    img {
+      width: 23px;
+      height: 18px;
+      flex-shrink: 0;
+    }
+
+    // hover 时展开显示文字（设计稿的 hover 变体）
+    .cta-button-label {
+      max-width: 0;
+      overflow: hidden;
+      white-space: nowrap;
+      opacity: 0;
+      font-size: 14px;
+      font-weight: 500;
+      color: #fff;
+      transition: max-width 0.3s ease, opacity 0.3s ease, margin-left 0.3s ease;
+    }
+
+    &:hover {
+      background: #1554db;
+
+      .cta-button-label {
+        max-width: 70px;
+        opacity: 1;
+        margin-left: 4px;
+      }
+    }
+  }
+}
+
+// ── 卡 2：所有友链的主题色 ──
+.friend-colors-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 10px;
+  padding: 22px;
+
+  .color-dot {
+    width: 39px;
+    height: 39px;
+    border-radius: 50%;
+    box-sizing: border-box;
+    background: var(--dot-color);
+    border: 3px solid var(--dot-color);
+
+    // plain 样式的友链：白底 + 主题色描边
+    &.hollow {
+      background: #fff;
+    }
+  }
+}

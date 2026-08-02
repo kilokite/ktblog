@@ -7,12 +7,13 @@ import tags from './tags.js'
 import stats from './stats.js'
 import siteConfig from './site-config.js'
 import iconPacks from './icon-packs.js'
+import friendLinks from './friend-links.js'
 import admin from './admin.js'
 
 let num = 0
 
 const api = new Hono()
-  .use(async (c, next) => { inc('api_request'); await next() })
+  .use(async (_c, next) => { inc('api_request'); await next() })
   .get('/random', (c) => {
     return c.json({ value: num++ })
   })
@@ -27,6 +28,7 @@ const api = new Hono()
   .route('/stats', stats)
   .route('/site-config', siteConfig)
   .route('/icon-packs', iconPacks)
+  .route('/friend-links', friendLinks)
   .route('/admin', admin)
 
 export type ApiType = typeof api

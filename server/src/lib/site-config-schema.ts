@@ -74,14 +74,14 @@ const DEFAULT_HERO = {
 const DEFAULT_NAV_LINKS = [
   { label: '首页', href: '/' },
   { label: '归档', href: '/archive' },
-  { label: '友链', href: '/' },
+  { label: '友链', href: '/friends' },
   { label: '关于', href: '/' },
 ]
 
 const DEFAULT_FOOTER_LINKS = [
   { label: '随便看看', href: '/' },
   { label: '站点地图', href: '/' },
-  { label: '友情链接', href: '/' },
+  { label: '友情链接', href: '/friends' },
   { label: '归档', href: '/archive' },
 ]
 

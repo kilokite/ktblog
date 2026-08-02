@@ -7,6 +7,7 @@ const LAYOUT_CONFIGS: Record<string, LayoutConfig> = {
 	"/post/:slug": { className: "layout-detail" },
 	"/archive":    { className: "layout-default" },
 	"/profile":    { className: "layout-profile" },
+	"/friends":    { className: "layout-compact" },
 };
 
 const DEFAULT_CONFIG: LayoutConfig = { className: "layout-default" };
