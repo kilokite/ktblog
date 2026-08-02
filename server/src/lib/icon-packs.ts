@@ -5,9 +5,11 @@ import AdmZip from 'adm-zip'
 /** 图标显示尺寸：sm 为现状默认，lg 为大表情 */
 export type IconSize = 'sm' | 'lg'
 
-type IconPackConfig = {
-  name: string
-  url: string
+/**
+ * 图标包内可选的 config.json 配置（位于包根目录，随 zip 一起打包）。
+ * 示例：`{ "size": "lg", "groups": { "微博小表情": { "size": "sm" } } }`
+ */
+type PackConfig = {
   /** 包级默认显示尺寸，不配置时为 sm */
   size?: IconSize
   /** 分组级尺寸覆盖，键为分组名（包内一级子文件夹） */
@@ -15,7 +17,7 @@ type IconPackConfig = {
 }
 
 /** 可用图标包列表（目前写死在代码中） */
-export const AVAILABLE_ICON_PACKS: readonly IconPackConfig[] = [
+export const AVAILABLE_ICON_PACKS = [
   {
     name: 'material',
     url: 'https://monika.jkloli.net/file/d033e22ae3-1783440990615-2cf04165-2d81-4c1d-9945-23864efba633.zip',
@@ -23,13 +25,11 @@ export const AVAILABLE_ICON_PACKS: readonly IconPackConfig[] = [
   {
     name: '网络表情包',
     url: 'https://monika.jkloli.net/file/d033e22ae3-1783443729823-304b21e2-5eda-4b8a-ab7a-cbf992ad4d75.zip',
-    size: 'lg',
-    groups: {
-      '微博小表情': { size: 'sm' },
-      '酷安小表情': { size: 'sm' },
-    },
   },
-]
+] as const
+
+/** 图标包内配置文件的文件名 */
+const PACK_CONFIG_FILE = 'config.json'
 
 /** 图标包解压后的存储根目录 */
 export const iconPacksDir = path.resolve(import.meta.dirname, '../../data/icon-packs')
@@ -58,18 +58,42 @@ function listImageFiles(dir: string): string[] {
     .sort()
 }
 
+function parseSize(value: unknown): IconSize | undefined {
+  return value === 'sm' || value === 'lg' ? value : undefined
+}
+
 /**
- * 解析图标的显示尺寸。
- * 优先级：分组级配置 > 包级配置 > 默认 sm。
- * @param packName 图标包名
+ * 读取已安装图标包根目录下的 config.json。
+ * @param name 图标包名
+ * @returns 解析并校验后的配置；文件不存在或格式非法时返回空配置
+ */
+function readPackConfig(name: string): PackConfig {
+  try {
+    const raw = JSON.parse(
+      fs.readFileSync(path.join(packDir(name), PACK_CONFIG_FILE), 'utf-8'),
+    ) as { size?: unknown; groups?: Record<string, { size?: unknown }> }
+    const groups: NonNullable<PackConfig['groups']> = {}
+    if (raw.groups && typeof raw.groups === 'object') {
+      for (const [group, value] of Object.entries(raw.groups)) {
+        const size = parseSize(value?.size)
+        if (size) groups[group] = { size }
+      }
+    }
+    return { size: parseSize(raw.size), groups }
+  } catch {
+    return {}
+  }
+}
+
+/**
+ * 按优先级解析显示尺寸：分组级配置 > 包级配置 > 默认 sm。
+ * @param config 包内 config.json 解析结果
  * @param group 分组名（可选）
  * @returns 显示尺寸
  */
-export function resolveIconSize(packName: string, group?: string | null): IconSize {
-  const pack = AVAILABLE_ICON_PACKS.find((p) => p.name === packName)
-  if (!pack) return 'sm'
-  if (group && pack.groups?.[group]?.size) return pack.groups[group].size
-  return pack.size ?? 'sm'
+function sizeFromConfig(config: PackConfig, group?: string | null): IconSize {
+  if (group && config.groups?.[group]?.size) return config.groups[group].size
+  return config.size ?? 'sm'
 }
 
 export type IconEntryList = {
@@ -91,12 +115,14 @@ export function listIcons(name: string, group?: string): IconEntryList {
   const empty: IconEntryList = { groups: [], icons: [], size: 'sm' }
   if (!isSafeName(name) || !isInstalled(name)) return empty
 
+  const config = readPackConfig(name)
+
   if (group !== undefined) {
     if (!isSafeName(group)) return empty
     return {
       groups: [],
       icons: listImageFiles(path.join(packDir(name), group)),
-      size: resolveIconSize(name, group),
+      size: sizeFromConfig(config, group),
     }
   }
 
@@ -110,7 +136,7 @@ export function listIcons(name: string, group?: string): IconEntryList {
         name: entry.name,
         icon: files[0] ?? null,
         iconCount: files.length,
-        size: resolveIconSize(name, entry.name),
+        size: sizeFromConfig(config, entry.name),
       })
     } else if (IMAGE_EXTENSIONS.has(path.extname(entry.name).toLowerCase())) {
       icons.push(entry.name)
@@ -118,7 +144,7 @@ export function listIcons(name: string, group?: string): IconEntryList {
   }
   groups.sort((a, b) => a.name.localeCompare(b.name))
   icons.sort()
-  return { groups, icons, size: resolveIconSize(name) }
+  return { groups, icons, size: sizeFromConfig(config) }
 }
 
 /**
@@ -133,16 +159,17 @@ export function listPacks() {
       const { groups, icons } = listIcons(pack.name)
       iconCount = icons.length + groups.reduce((sum, g) => sum + g.iconCount, 0)
     }
-    return { name: pack.name, installed, iconCount, size: pack.size ?? 'sm' }
+    const size: IconSize = installed ? sizeFromConfig(readPackConfig(pack.name)) : 'sm'
+    return { name: pack.name, installed, iconCount, size }
   })
 }
 
 /**
- * 下载并安装图标包：拉取 zip、解压到存储目录，只保留图片文件。
+ * 下载并安装图标包：拉取 zip、解压到存储目录，只保留图片文件与根目录的 config.json。
  * 若 zip 内所有条目共享同一个根目录，则先剥离该根目录；
  * 剥离后保留一级子文件夹作为图标分组，更深的层级拍平到所属分组。
  * @param name 图标包名，必须在 AVAILABLE_ICON_PACKS 中
- * @returns 安装后的图标数量
+ * @returns 安装后的图标数量（不含 config.json）
  */
 export async function installPack(name: string): Promise<number> {
   const pack = AVAILABLE_ICON_PACKS.find((p) => p.name === name)
@@ -175,6 +202,13 @@ export async function installPack(name: string): Promise<number> {
     if (!parts.length) continue
     const fileName = parts[parts.length - 1]
     if (!isSafeName(fileName)) continue
+
+    // 包根目录的 config.json 是尺寸等配置，原样保留
+    if (parts.length === 1 && fileName === PACK_CONFIG_FILE) {
+      fs.writeFileSync(path.join(dir, fileName), files[i].getData())
+      continue
+    }
+
     if (!IMAGE_EXTENSIONS.has(path.extname(fileName).toLowerCase())) continue
 
     // 一级子文件夹作为分组，更深层级拍平进该分组
