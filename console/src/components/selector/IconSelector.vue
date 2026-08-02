@@ -21,11 +21,13 @@
             clearable
           />
           <ColorField
+            ref="colorField"
             v-model="color"
             label="图标颜色"
             density="compact"
             hide-details
             resettable
+            :debounce-ms="300"
             style="max-width: 180px"
           />
         </div>
@@ -110,7 +112,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, onUnmounted } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { api, serverOrigin } from '../../server'
 import ColorField from '../form/ColorField.vue'
 
@@ -136,9 +138,9 @@ const currentGroup = ref<string | null>(null)
 const groups = ref<IconGroup[]>([])
 const icons = ref<string[]>([])
 const search = ref('')
+/** 图标染色颜色（由 ColorField 防抖同步，避免拖动时重渲染整页网格） */
 const color = ref('')
-/** 防抖后的颜色，用于图标预览请求 */
-const debouncedColor = ref('')
+const colorField = ref<{ flush: () => void } | null>(null)
 const loading = ref(false)
 const displayCount = ref(CHUNK_SIZE)
 const gridEl = ref<HTMLElement | null>(null)
@@ -173,25 +175,14 @@ function onScroll() {
   }
 }
 
-let colorDebounceTimer: ReturnType<typeof setTimeout> | undefined
-
 /** 校验并返回有效的 hex 颜色，非法输入返回空字符串 */
 function parseColor(value: string) {
   const trimmed = value.trim()
   return /^#?[0-9a-fA-F]{3,8}$/.test(trimmed) ? trimmed : ''
 }
 
-/** 有效的染色颜色（防抖后），仅用于图标预览请求 */
-const activeColor = computed(() => parseColor(debouncedColor.value))
-
-watch(color, (value) => {
-  clearTimeout(colorDebounceTimer)
-  colorDebounceTimer = setTimeout(() => {
-    debouncedColor.value = value
-  }, 300)
-})
-
-onUnmounted(() => clearTimeout(colorDebounceTimer))
+/** 有效的染色颜色，用于图标预览请求 */
+const activeColor = computed(() => parseColor(color.value))
 
 /** 拼接图标固定链接的路径部分（含分组与染色参数） */
 function iconPath(file: string, colorValue = activeColor.value, group = currentGroup.value) {
@@ -270,6 +261,7 @@ function leaveGroup() {
 
 function select(file: string) {
   if (!currentPack.value) return
+  colorField.value?.flush()
   const selectedColor = parseColor(color.value)
   emit('select', {
     pack: currentPack.value,
@@ -289,9 +281,7 @@ watch(
     if (open) {
       search.value = ''
       color.value = ''
-      debouncedColor.value = ''
       currentGroup.value = null
-      clearTimeout(colorDebounceTimer)
       loadPacks()
     }
   },
