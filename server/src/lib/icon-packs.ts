@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import AdmZip from 'adm-zip'
+import { createMemCache } from './mem-cache.js'
 
 /** 图标显示尺寸：sm 为现状默认，lg 为大表情 */
 export type IconSize = 'sm' | 'lg'
@@ -62,12 +63,19 @@ function parseSize(value: unknown): IconSize | undefined {
   return value === 'sm' || value === 'lg' ? value : undefined
 }
 
+/** 包配置缓存，键为包名；安装/卸载时失效 */
+const packConfigCache = createMemCache<PackConfig>('icon-pack-config')
+
 /**
- * 读取已安装图标包根目录下的 config.json。
+ * 读取已安装图标包根目录下的 config.json，结果缓存在内存中。
  * @param name 图标包名
  * @returns 解析并校验后的配置；文件不存在或格式非法时返回空配置
  */
 function readPackConfig(name: string): PackConfig {
+  return packConfigCache.getOrSet(name, () => parsePackConfig(name))
+}
+
+function parsePackConfig(name: string): PackConfig {
   try {
     const raw = JSON.parse(
       fs.readFileSync(path.join(packDir(name), PACK_CONFIG_FILE), 'utf-8'),
@@ -192,6 +200,7 @@ export async function installPack(name: string): Promise<number> {
   const dir = packDir(name)
   fs.rmSync(dir, { recursive: true, force: true })
   fs.mkdirSync(dir, { recursive: true })
+  packConfigCache.delete(name)
 
   let count = 0
   for (let i = 0; i < files.length; i++) {
@@ -230,6 +239,7 @@ export async function installPack(name: string): Promise<number> {
 export function removePack(name: string): void {
   if (!isSafeName(name)) throw new Error(`invalid pack name: ${name}`)
   fs.rmSync(packDir(name), { recursive: true, force: true })
+  packConfigCache.delete(name)
 }
 
 /**

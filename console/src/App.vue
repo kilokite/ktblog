@@ -11,6 +11,7 @@ const menus = [
 	{ title: "个人页", icon: "mdi-account-box-outline", to: "/profile" },
 	{ title: "图标包", icon: "mdi-emoticon-outline", to: "/icon-packs" },
 	{ title: "站点设置", icon: "mdi-cog", to: "/setting" },
+	{ title: "后台设置", icon: "mdi-tune", to: "/admin" },
 	{ title: "关于", icon: "mdi-information", to: "/about" },
 ];
 
