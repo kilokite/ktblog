@@ -21,11 +21,18 @@
 
 // ── 卡 1：交换友链 CTA ──
 .friend-cta-card {
+  // 与按钮 width / gap / label 相同的过渡节奏
+  --cta-ease: ease;
+  --cta-duration: 0.3s;
+  container-type: inline-size;
+
+  // 锚在 hover 位，默认用 transform 移到水平居中；只过渡 transform，避免 text-align / left 单位切换瞬移
   h2 {
     position: absolute;
     left: 86px;
     top: 50%;
-    transform: translateY(-50%);
+    // 50cqw - 112.5px 为标题块居中时的 left；相对锚点 86px 的偏移
+    transform: translate(calc(50cqw - 198.5px), -50%);
     width: 225px;
     margin: 0;
     font-family: var(--heading);
@@ -33,9 +40,11 @@
     font-weight: 900;
     line-height: 51px;
     color: #242424;
+    text-align: left;
+    transition: transform var(--cta-duration) var(--cta-ease);
   }
 
-  // 左侧装饰圆环（溢出裁剪，只露出弧形）
+  // 左侧装饰圆环（设计稿 stroke-width: 16；默认相对设计位右偏）
   .cta-circle {
     position: absolute;
     width: 147px;
@@ -43,18 +52,19 @@
     border-radius: 50%;
     box-sizing: border-box;
     pointer-events: none;
+    transition: transform var(--cta-duration) var(--cta-ease);
   }
 
   .cta-circle-blue {
-    left: -65px;
+    left: -49px; // -65 + 16
     top: -50px;
-    border: 26px solid #1c64ff;
+    border: 16px solid rgba(0, 81, 255, 0.82);
   }
 
   .cta-circle-yellow {
-    left: -96px;
+    left: -80px; // -96 + 16
     top: 17px;
-    border: 26px solid #ffcf24;
+    border: 16px solid #ffea00;
   }
 
   .cta-button {
@@ -65,14 +75,18 @@
     align-items: center;
     justify-content: center;
     gap: 0;
+    width: 66px;
     height: 32px;
-    padding: 7px 21px;
+    padding: 7px 23px;
     box-sizing: border-box;
     border: none;
     border-radius: 16px;
     background: #1c64ff;
+    overflow: hidden;
     cursor: pointer;
-    transition: background 0.25s ease;
+    transition:
+      width var(--cta-duration) var(--cta-ease),
+      gap var(--cta-duration) var(--cta-ease);
 
     img {
       width: 23px;
@@ -80,7 +94,7 @@
       flex-shrink: 0;
     }
 
-    // hover 时展开显示文字（设计稿的 hover 变体）
+    // 默认仅图标；卡片/按钮 hover 时展开为「图标 + 交换友链」
     .cta-button-label {
       max-width: 0;
       overflow: hidden;
@@ -89,17 +103,43 @@
       font-size: 14px;
       font-weight: 500;
       color: #fff;
-      transition: max-width 0.3s ease, opacity 0.3s ease, margin-left 0.3s ease;
+      transition:
+        max-width var(--cta-duration) var(--cta-ease),
+        opacity var(--cta-duration) var(--cta-ease);
+    }
+  }
+
+  &:hover {
+    h2 {
+      transform: translate(0, -50%);
     }
 
-    &:hover {
-      background: #1554db;
+    .cta-circle-blue {
+      transform: translateY(-25px);
+    }
+
+    .cta-circle-yellow {
+      transform: translateX(-10px);
+    }
+
+    .cta-button {
+      width: 114px;
+      gap: 4px;
 
       .cta-button-label {
         max-width: 70px;
         opacity: 1;
-        margin-left: 4px;
       }
+    }
+  }
+
+  .cta-button:focus-visible {
+    width: 114px;
+    gap: 4px;
+
+    .cta-button-label {
+      max-width: 70px;
+      opacity: 1;
     }
   }
 }

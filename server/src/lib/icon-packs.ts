@@ -31,6 +31,10 @@ export const AVAILABLE_ICON_PACKS = [
     name: 'VTuber风格Logo',
     url: 'https://monika.jkloli.net/file/d033e22ae3-1785692083340-0182150f-6bc7-4c8c-9b35-b0610ae3f940.zip',
   },
+  {
+    name: 'VTuber风格Logo(new)',
+    url: 'https://monika.jkloli.net/file/d033e22ae3-1785694530313-5a2cfd1e-39bb-4497-8253-7c07bbdef9a0.zip',
+  },
 ] as const
 
 /** 图标包内配置文件的文件名 */
@@ -117,8 +121,11 @@ export type IconEntryList = {
   size: IconSize
 }
 
+/** 目录扫描结果缓存，键为 `包名/分组名`；安装/卸载时整体失效 */
+const iconListCache = createMemCache<IconEntryList>('icon-pack-icons')
+
 /**
- * 列出包内的图标与分组。
+ * 列出包内的图标与分组，结果缓存在内存中（安装/卸载时失效）。
  * @param name 图标包名
  * @param group 分组名（子文件夹）；不传时列出包根目录的图标与所有分组
  * @returns 分组列表与图标文件名列表；包或分组不存在时返回空结果
@@ -126,11 +133,15 @@ export type IconEntryList = {
 export function listIcons(name: string, group?: string): IconEntryList {
   const empty: IconEntryList = { groups: [], icons: [], size: 'sm' }
   if (!isSafeName(name) || !isInstalled(name)) return empty
+  if (group !== undefined && !isSafeName(group)) return empty
+  return iconListCache.getOrSet(`${name}/${group ?? ''}`, () => scanIcons(name, group))
+}
 
+/** 实际执行目录扫描，构建 {@link IconEntryList}（`listIcons` 的缓存未命中路径） */
+function scanIcons(name: string, group?: string): IconEntryList {
   const config = readPackConfig(name)
 
   if (group !== undefined) {
-    if (!isSafeName(group)) return empty
     return {
       groups: [],
       icons: listImageFiles(path.join(packDir(name), group)),
@@ -205,6 +216,7 @@ export async function installPack(name: string): Promise<number> {
   fs.rmSync(dir, { recursive: true, force: true })
   fs.mkdirSync(dir, { recursive: true })
   packConfigCache.delete(name)
+  iconListCache.clear()
 
   let count = 0
   for (let i = 0; i < files.length; i++) {
@@ -244,6 +256,7 @@ export function removePack(name: string): void {
   if (!isSafeName(name)) throw new Error(`invalid pack name: ${name}`)
   fs.rmSync(packDir(name), { recursive: true, force: true })
   packConfigCache.delete(name)
+  iconListCache.clear()
 }
 
 /**

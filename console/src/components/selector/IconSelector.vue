@@ -55,7 +55,7 @@
             :class="{ 'icon-grid--lg': currentSize === 'lg' }"
           >
             <v-tooltip
-              v-for="group in filteredGroups"
+              v-for="group in visibleGroups"
               :key="`group:${group.name}`"
               location="top"
               content-class="icon-selector-tooltip"
@@ -109,7 +109,8 @@
             {{ installedPacks.length ? '没有匹配的图标' : '还没有已安装的图标包' }}
           </div>
           <div v-if="hasMore" class="text-center text-caption text-medium-emphasis py-2">
-            滚动加载更多（{{ visibleIcons.length }} / {{ filteredIcons.length }}）
+            滚动加载更多（{{ visibleGroups.length + visibleIcons.length }} /
+            {{ filteredGroups.length + filteredIcons.length }}）
           </div>
         </div>
       </v-card-text>
@@ -171,9 +172,16 @@ const filteredGroups = computed(() => {
   return groups.value.filter((g) => g.name.toLowerCase().includes(q))
 })
 
-const visibleIcons = computed(() => filteredIcons.value.slice(0, displayCount.value))
+const visibleGroups = computed(() => filteredGroups.value.slice(0, displayCount.value))
 
-const hasMore = computed(() => filteredIcons.value.length > displayCount.value)
+/** 分组占用当前批次的前面部分，图标只渲染剩余额度 */
+const visibleIcons = computed(() =>
+  filteredIcons.value.slice(0, Math.max(0, displayCount.value - filteredGroups.value.length)),
+)
+
+const hasMore = computed(
+  () => filteredGroups.value.length + filteredIcons.value.length > displayCount.value,
+)
 
 /** 重置分批渲染进度并把列表滚回顶部 */
 function resetDisplay() {
