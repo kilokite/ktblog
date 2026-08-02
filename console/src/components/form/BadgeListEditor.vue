@@ -19,7 +19,7 @@
       <div class="d-flex align-center ga-2 py-1">
         <v-icon class="drag-handle text-medium-emphasis" size="small" style="cursor: grab">mdi-drag-vertical</v-icon>
         <v-avatar rounded="sm" size="28" color="surface-light" class="flex-shrink-0">
-          <v-img v-if="badges[index]!.imageUrl" :src="badges[index]!.imageUrl" />
+          <v-img v-if="resolveAssetUrl(badges[index]!.imageUrl)" :src="resolveAssetUrl(badges[index]!.imageUrl)!" />
           <v-icon v-else size="small" class="text-medium-emphasis">mdi-image-outline</v-icon>
         </v-avatar>
         <IconImageField v-model="badges[index]!.imageUrl" label="图片 URL" density="compact" hide-details />
@@ -51,6 +51,7 @@
 
 <script setup lang="ts">
 import draggable from 'vuedraggable'
+import { resolveAssetUrl } from '../../server'
 import IconImageField from './IconImageField.vue'
 
 interface ProfileBadge {

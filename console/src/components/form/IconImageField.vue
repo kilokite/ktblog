@@ -34,7 +34,7 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { serverOrigin } from '../../server'
+import { resolveAssetUrl } from '../../server'
 import IconSelector from '../selector/IconSelector.vue'
 import ImageSelector, { type ImageItem } from '../selector/ImageSelector.vue'
 
@@ -53,14 +53,8 @@ const emit = defineEmits<{
 const showIconSelector = ref(false)
 const showImageSelector = ref(false)
 
-/** 当前值的预览地址：站内相对路径补上服务端 origin，完整 URL 原样使用 */
-const previewUrl = computed(() => {
-  const value = props.modelValue?.trim()
-  if (!value) return null
-  if (value.startsWith('/')) return `${serverOrigin}${value}`
-  if (/^https?:\/\//.test(value)) return value
-  return null
-})
+/** 当前值的预览地址 */
+const previewUrl = computed(() => resolveAssetUrl(props.modelValue))
 
 function onIconSelect(icon: { url: string }) {
   emit('update:modelValue', icon.url)

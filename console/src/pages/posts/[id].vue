@@ -139,8 +139,8 @@
             density="compact"
           />
           <v-img
-            v-if="form.coverUrl"
-            :src="form.coverUrl"
+            v-if="coverPreviewUrl"
+            :src="coverPreviewUrl"
             class="mt-2 rounded"
             max-height="140"
             cover
@@ -182,7 +182,7 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import IconImageField from '../../components/form/IconImageField.vue'
-import { api } from '../../server'
+import { api, resolveAssetUrl } from '../../server'
 
 type TaxonomyItem = { id: string; name: string; slug: string }
 
@@ -212,6 +212,8 @@ const form = ref({
   seriesOrder: undefined as number | undefined,
   published: false,
 })
+
+const coverPreviewUrl = computed(() => resolveAssetUrl(form.value.coverUrl))
 
 function toSlug(text: string): string {
   return text

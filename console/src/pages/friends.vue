@@ -131,9 +131,9 @@
                 :class="[`style-${form.style}`, { 'has-bg': !!form.backgroundUrl }]"
                 :style="previewVars"
               >
-                <img v-if="form.backgroundUrl" class="preview-bg" :src="form.backgroundUrl" alt="" />
+                <img v-if="previewBackgroundUrl" class="preview-bg" :src="previewBackgroundUrl" alt="" />
                 <div v-if="form.style === 'solid'" class="preview-solid">
-                  <img v-if="form.avatarUrl" class="preview-avatar" :src="form.avatarUrl" alt="" />
+                  <img v-if="previewAvatarUrl" class="preview-avatar" :src="previewAvatarUrl" alt="" />
                   <div class="preview-solid-text">
                     <p class="preview-name">{{ form.name || '站点名称' }}</p>
                     <p v-if="form.description" class="preview-desc">{{ form.description }}</p>
@@ -144,9 +144,9 @@
                   <p v-if="form.description" class="preview-plain-desc">{{ form.description }}</p>
                 </div>
                 <img
-                  v-if="form.stickerUrl"
+                  v-if="previewStickerUrl"
                   class="preview-sticker"
-                  :src="form.stickerUrl"
+                  :src="previewStickerUrl"
                   alt=""
                   :style="{
                     left: `${form.stickerX}%`,
@@ -177,7 +177,7 @@ import { ref, computed, onMounted } from 'vue'
 import draggable from 'vuedraggable'
 import ColorField from '../components/form/ColorField.vue'
 import IconImageField from '../components/form/IconImageField.vue'
-import { api } from '../server'
+import { api, resolveAssetUrl } from '../server'
 
 interface Sticker {
   url: string
@@ -236,6 +236,10 @@ const emptyForm = () => ({
 })
 
 const form = ref(emptyForm())
+
+const previewBackgroundUrl = computed(() => resolveAssetUrl(form.value.backgroundUrl))
+const previewAvatarUrl = computed(() => resolveAssetUrl(form.value.avatarUrl))
+const previewStickerUrl = computed(() => resolveAssetUrl(form.value.stickerUrl))
 
 /** 预览卡片的 CSS 变量；未自定义的颜色由样式表按 style 回退默认值 */
 const previewVars = computed(() => {

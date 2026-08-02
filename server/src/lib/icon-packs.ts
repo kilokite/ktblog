@@ -27,6 +27,10 @@ export const AVAILABLE_ICON_PACKS = [
     name: '网络表情包',
     url: 'https://monika.jkloli.net/file/d033e22ae3-1783443729823-304b21e2-5eda-4b8a-ab7a-cbf992ad4d75.zip',
   },
+  {
+    name: 'VTuber风格Logo',
+    url: 'https://monika.jkloli.net/file/d033e22ae3-1785692083340-0182150f-6bc7-4c8c-9b35-b0610ae3f940.zip',
+  },
 ] as const
 
 /** 图标包内配置文件的文件名 */

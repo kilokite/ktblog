@@ -7,6 +7,20 @@ export const serverOrigin = import.meta.env.DEV
   ? 'http://localhost:3000'
   : window.location.origin
 
+/**
+ * 将存储的资源地址解析为可在 console 中直接展示的完整 URL。
+ * 站内相对路径（如 /icon-packs/…）补上 server 源地址，完整 URL 原样返回。
+ * @param value 相对路径或完整 URL
+ * @returns 可用于 img src 的地址；空值或无法识别的格式返回 null
+ */
+export function resolveAssetUrl(value: string | null | undefined): string | null {
+  const trimmed = value?.trim()
+  if (!trimmed) return null
+  if (trimmed.startsWith('/')) return `${serverOrigin}${trimmed}`
+  if (/^https?:\/\//.test(trimmed)) return trimmed
+  return null
+}
+
 const baseUrl = `${serverOrigin}/api`
 
 export const api = hc<ApiType>(baseUrl, {

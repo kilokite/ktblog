@@ -19,7 +19,7 @@
       <div class="d-flex align-center ga-2 py-1">
         <v-icon class="drag-handle text-medium-emphasis" size="small" style="cursor: grab">mdi-drag-vertical</v-icon>
         <v-avatar rounded="sm" size="28" color="surface-light" class="flex-shrink-0">
-          <v-img v-if="tracks[index]!.coverUrl" :src="tracks[index]!.coverUrl" />
+          <v-img v-if="resolveAssetUrl(tracks[index]!.coverUrl)" :src="resolveAssetUrl(tracks[index]!.coverUrl)!" />
           <v-icon v-else size="small" class="text-medium-emphasis">mdi-music-note</v-icon>
         </v-avatar>
         <v-text-field v-model="tracks[index]!.title" label="歌曲名" density="compact" hide-details style="max-width: 180px" />
@@ -35,6 +35,7 @@
 
 <script setup lang="ts">
 import draggable from 'vuedraggable'
+import { resolveAssetUrl } from '../../server'
 import IconImageField from './IconImageField.vue'
 
 interface MusicTrack {
