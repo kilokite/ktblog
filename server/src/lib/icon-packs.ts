@@ -2,17 +2,34 @@ import fs from 'node:fs'
 import path from 'node:path'
 import AdmZip from 'adm-zip'
 
+/** 图标显示尺寸：sm 为现状默认，lg 为大表情 */
+export type IconSize = 'sm' | 'lg'
+
+type IconPackConfig = {
+  name: string
+  url: string
+  /** 包级默认显示尺寸，不配置时为 sm */
+  size?: IconSize
+  /** 分组级尺寸覆盖，键为分组名（包内一级子文件夹） */
+  groups?: Record<string, { size?: IconSize }>
+}
+
 /** 可用图标包列表（目前写死在代码中） */
-export const AVAILABLE_ICON_PACKS = [
+export const AVAILABLE_ICON_PACKS: readonly IconPackConfig[] = [
   {
     name: 'material',
     url: 'https://monika.jkloli.net/file/d033e22ae3-1783440990615-2cf04165-2d81-4c1d-9945-23864efba633.zip',
   },
   {
     name: '网络表情包',
-    url: 'https://monika.jkloli.net/file/d033e22ae3-1783443729823-304b21e2-5eda-4b8a-ab7a-cbf992ad4d75.zip'
-  }
-] as const
+    url: 'https://monika.jkloli.net/file/d033e22ae3-1783443729823-304b21e2-5eda-4b8a-ab7a-cbf992ad4d75.zip',
+    size: 'lg',
+    groups: {
+      '微博小表情': { size: 'sm' },
+      '酷安小表情': { size: 'sm' },
+    },
+  },
+]
 
 /** 图标包解压后的存储根目录 */
 export const iconPacksDir = path.resolve(import.meta.dirname, '../../data/icon-packs')
@@ -41,11 +58,27 @@ function listImageFiles(dir: string): string[] {
     .sort()
 }
 
+/**
+ * 解析图标的显示尺寸。
+ * 优先级：分组级配置 > 包级配置 > 默认 sm。
+ * @param packName 图标包名
+ * @param group 分组名（可选）
+ * @returns 显示尺寸
+ */
+export function resolveIconSize(packName: string, group?: string | null): IconSize {
+  const pack = AVAILABLE_ICON_PACKS.find((p) => p.name === packName)
+  if (!pack) return 'sm'
+  if (group && pack.groups?.[group]?.size) return pack.groups[group].size
+  return pack.size ?? 'sm'
+}
+
 export type IconEntryList = {
   /** 包内的一级分组（子文件夹），icon 为组内第一个图标文件名 */
-  groups: { name: string; icon: string | null; iconCount: number }[]
+  groups: { name: string; icon: string | null; iconCount: number; size: IconSize }[]
   /** 当前层级的图标文件名 */
   icons: string[]
+  /** 当前层级图标的显示尺寸 */
+  size: IconSize
 }
 
 /**
@@ -55,12 +88,16 @@ export type IconEntryList = {
  * @returns 分组列表与图标文件名列表；包或分组不存在时返回空结果
  */
 export function listIcons(name: string, group?: string): IconEntryList {
-  const empty: IconEntryList = { groups: [], icons: [] }
+  const empty: IconEntryList = { groups: [], icons: [], size: 'sm' }
   if (!isSafeName(name) || !isInstalled(name)) return empty
 
   if (group !== undefined) {
     if (!isSafeName(group)) return empty
-    return { groups: [], icons: listImageFiles(path.join(packDir(name), group)) }
+    return {
+      groups: [],
+      icons: listImageFiles(path.join(packDir(name), group)),
+      size: resolveIconSize(name, group),
+    }
   }
 
   const base = packDir(name)
@@ -69,14 +106,19 @@ export function listIcons(name: string, group?: string): IconEntryList {
   for (const entry of fs.readdirSync(base, { withFileTypes: true })) {
     if (entry.isDirectory()) {
       const files = listImageFiles(path.join(base, entry.name))
-      groups.push({ name: entry.name, icon: files[0] ?? null, iconCount: files.length })
+      groups.push({
+        name: entry.name,
+        icon: files[0] ?? null,
+        iconCount: files.length,
+        size: resolveIconSize(name, entry.name),
+      })
     } else if (IMAGE_EXTENSIONS.has(path.extname(entry.name).toLowerCase())) {
       icons.push(entry.name)
     }
   }
   groups.sort((a, b) => a.name.localeCompare(b.name))
   icons.sort()
-  return { groups, icons }
+  return { groups, icons, size: resolveIconSize(name) }
 }
 
 /**
@@ -91,7 +133,7 @@ export function listPacks() {
       const { groups, icons } = listIcons(pack.name)
       iconCount = icons.length + groups.reduce((sum, g) => sum + g.iconCount, 0)
     }
-    return { name: pack.name, installed, iconCount }
+    return { name: pack.name, installed, iconCount, size: pack.size ?? 'sm' }
   })
 }
 

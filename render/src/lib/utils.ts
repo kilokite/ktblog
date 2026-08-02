@@ -13,6 +13,18 @@ export function symbolIconUrl(symbol: string) {
   return symbol
 }
 
+/**
+ * 从符号字段解析图标的显示尺寸。
+ * @param symbol 符号值，图标固定链接可携带 ?size=lg 表示大表情
+ * @returns 'lg'（大表情）或 'sm'（默认现状尺寸）
+ */
+export function symbolIconSize(symbol: string): 'sm' | 'lg' {
+  if (!symbol.startsWith('/icon-packs/')) return 'sm'
+  const query = symbol.split('?')[1]
+  if (!query) return 'sm'
+  return new URLSearchParams(query).get('size') === 'lg' ? 'lg' : 'sm'
+}
+
 export function fmtDate(raw: string) {
   const d = new Date(raw)
   const y = d.getFullYear()

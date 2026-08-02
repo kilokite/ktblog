@@ -28,6 +28,11 @@
     height: 26px;
     object-fit: contain;
   }
+
+  &--lg img {
+    width: 42px;
+    height: 42px;
+  }
 }
 
 .profile-tag-text {

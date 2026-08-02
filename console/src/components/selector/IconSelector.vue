@@ -49,7 +49,11 @@
         <v-progress-linear v-if="loading" indeterminate />
 
         <div v-else ref="gridEl" class="icon-grid-container" @scroll="onScroll">
-          <div v-if="filteredGroups.length || visibleIcons.length" class="icon-grid">
+          <div
+            v-if="filteredGroups.length || visibleIcons.length"
+            class="icon-grid"
+            :class="{ 'icon-grid--lg': currentSize === 'lg' }"
+          >
             <v-tooltip
               v-for="group in filteredGroups"
               :key="`group:${group.name}`"
@@ -60,6 +64,7 @@
                 <button
                   type="button"
                   class="icon-cell icon-cell--group"
+                  :class="{ 'icon-cell--lg': group.size === 'lg' }"
                   v-bind="tooltipProps"
                   @click="enterGroup(group.name)"
                 >
@@ -84,7 +89,13 @@
               content-class="icon-selector-tooltip"
             >
               <template #activator="{ props: tooltipProps }">
-                <button type="button" class="icon-cell" v-bind="tooltipProps" @click="select(icon)">
+                <button
+                  type="button"
+                  class="icon-cell"
+                  :class="{ 'icon-cell--lg': currentSize === 'lg' }"
+                  v-bind="tooltipProps"
+                  @click="select(icon)"
+                >
                   <img :src="iconUrl(icon)" :alt="icon" loading="lazy" />
                 </button>
               </template>
@@ -127,7 +138,8 @@ const emit = defineEmits<{
   select: [icon: { pack: string; group: string | null; file: string; url: string; color: string | null }]
 }>()
 
-type IconGroup = { name: string; icon: string | null; iconCount: number }
+type IconSize = 'sm' | 'lg'
+type IconGroup = { name: string; icon: string | null; iconCount: number; size: IconSize }
 
 /** 每批渲染的图标数量 */
 const CHUNK_SIZE = 120
@@ -137,6 +149,8 @@ const currentPack = ref<string | null>(null)
 const currentGroup = ref<string | null>(null)
 const groups = ref<IconGroup[]>([])
 const icons = ref<string[]>([])
+/** 当前层级图标的显示尺寸（由 API 按包/分组配置解析） */
+const currentSize = ref<IconSize>('sm')
 const search = ref('')
 /** 图标染色颜色（由 ColorField 防抖同步，避免拖动时重渲染整页网格） */
 const color = ref('')
@@ -184,14 +198,21 @@ function parseColor(value: string) {
 /** 有效的染色颜色，用于图标预览请求 */
 const activeColor = computed(() => parseColor(color.value))
 
-/** 拼接图标固定链接的路径部分（含分组与染色参数） */
-function iconPath(file: string, colorValue = activeColor.value, group = currentGroup.value) {
+/** 拼接图标固定链接的路径部分（含分组、染色与尺寸参数） */
+function iconPath(
+  file: string,
+  colorValue = activeColor.value,
+  group = currentGroup.value,
+  size: IconSize = currentSize.value,
+) {
   const groupSegment = group ? `${encodeURIComponent(group)}/` : ''
   const base = `/icon-packs/${currentPack.value}/${groupSegment}${encodeURIComponent(file)}`
+  const params: string[] = []
   if (colorValue && file.toLowerCase().endsWith('.svg')) {
-    return `${base}?color=${encodeURIComponent(colorValue)}`
+    params.push(`color=${encodeURIComponent(colorValue)}`)
   }
-  return base
+  if (size === 'lg') params.push('size=lg')
+  return params.length ? `${base}?${params.join('&')}` : base
 }
 
 function iconUrl(file: string) {
@@ -200,7 +221,7 @@ function iconUrl(file: string) {
 
 /** 分组封面（组内第一个图标）的预览地址 */
 function groupIconUrl(group: IconGroup) {
-  return `${serverOrigin}${iconPath(group.icon!, activeColor.value, group.name)}`
+  return `${serverOrigin}${iconPath(group.icon!, activeColor.value, group.name, group.size)}`
 }
 
 async function loadPacks() {
@@ -233,9 +254,11 @@ async function loadIcons() {
     const data = await res.json()
     groups.value = 'groups' in data ? data.groups : []
     icons.value = 'icons' in data ? data.icons : []
+    currentSize.value = 'size' in data ? data.size : 'sm'
   } else {
     groups.value = []
     icons.value = []
+    currentSize.value = 'sm'
   }
   resetDisplay()
   loading.value = false
@@ -300,6 +323,11 @@ watch(
   gap: 4px;
 }
 
+/* 当前层级为大表情时加宽单元格，容纳更大的预览 */
+.icon-grid--lg {
+  grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
+}
+
 .icon-cell {
   display: flex;
   align-items: center;
@@ -318,6 +346,13 @@ watch(
   width: 32px;
   height: 32px;
   object-fit: contain;
+}
+
+.icon-cell--lg img {
+  width: 72px;
+  height: 72px;
+  max-width: 100%;
+  max-height: 100%;
 }
 
 .icon-cell--group {
