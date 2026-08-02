@@ -17,7 +17,6 @@
   border-radius: 16px;
   background: var(--card-bg);
   overflow: hidden;
-  box-shadow: var(--shadow);
 }
 
 // ── 卡 1：交换友链 CTA ──
@@ -112,18 +111,49 @@
   align-content: flex-start;
   gap: 10px;
   padding: 22px;
+  overflow: visible; // 允许色点的悬浮提示超出卡片边界
 
   .color-dot {
+    position: relative;
     width: 39px;
     height: 39px;
+    padding: 0;
     border-radius: 50%;
     box-sizing: border-box;
     background: var(--dot-color);
     border: 3px solid var(--dot-color);
+    cursor: pointer;
 
     // plain 样式的友链：白底 + 主题色描边
     &.hollow {
       background: #fff;
+    }
+
+    // 悬停时浮动显示提示文本（与侧边栏勋章一致）
+    &[data-tooltip]::after {
+      content: attr(data-tooltip);
+      position: absolute;
+      left: 50%;
+      bottom: calc(100% + 8px);
+      transform: translate(-50%, 4px);
+      padding: 5px 10px;
+      border-radius: 8px;
+      background: rgba(25, 28, 30, 0.92);
+      color: #fbfbfb;
+      font-family: 'Inter', 'Noto Sans SC', var(--sans);
+      font-size: 12px;
+      font-weight: 500;
+      line-height: 1.4;
+      white-space: nowrap;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.18s ease, transform 0.18s ease;
+      z-index: 2;
+    }
+
+    &[data-tooltip]:hover::after {
+      opacity: 1;
+      transform: translate(-50%, 0);
     }
   }
 }

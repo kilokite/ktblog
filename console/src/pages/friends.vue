@@ -3,7 +3,20 @@
     <div class="d-flex align-center mb-4">
       <span class="text-h6">友链管理</span>
       <v-spacer />
-      <v-btn color="primary" prepend-icon="mdi-plus" @click="openNew">新建友链</v-btn>
+      <v-btn
+        v-if="list.length > 1"
+        class="mr-2"
+        variant="outlined"
+        :color="sorting ? 'primary' : undefined"
+        :prepend-icon="sorting ? 'mdi-content-save' : 'mdi-sort'"
+        :loading="savingOrder"
+        @click="toggleSorting"
+      >
+        {{ sorting ? '保存排序' : '调整排序' }}
+      </v-btn>
+      <v-btn color="primary" prepend-icon="mdi-plus" :disabled="sorting" @click="openNew">
+        新建友链
+      </v-btn>
     </div>
 
     <v-divider />
@@ -17,41 +30,44 @@
           <th>名称</th>
           <th>URL</th>
           <th style="width: 100px">样式</th>
-          <th style="width: 110px">排序</th>
           <th style="width: 120px">操作</th>
         </tr>
       </thead>
-      <tbody>
-        <tr v-for="(item, index) in list" :key="item.id">
-          <td>
-            <span
-              class="color-dot"
-              :class="{ hollow: item.card.style === 'plain' }"
-              :style="{ '--dot-color': item.card.color }"
-            />
-          </td>
-          <td>{{ item.name }}</td>
-          <td class="text-medium-emphasis">{{ item.url }}</td>
-          <td class="text-caption text-medium-emphasis">
-            {{ item.card.style === 'solid' ? '色块' : '白底' }}
-          </td>
-          <td>
-            <v-btn
-              icon="mdi-arrow-up" size="x-small" variant="text"
-              :disabled="index === 0" @click="move(index, -1)"
-            />
-            <v-btn
-              icon="mdi-arrow-down" size="x-small" variant="text"
-              :disabled="index === list.length - 1" @click="move(index, 1)"
-            />
-          </td>
-          <td>
-            <v-btn icon="mdi-pencil" size="small" variant="text" @click="openEdit(item)" />
-            <v-btn icon="mdi-delete" size="small" variant="text" color="error" @click="remove(item)" />
-          </td>
-        </tr>
-        <tr v-if="!list.length">
-          <td colspan="6" class="text-center text-medium-emphasis py-4">暂无友链</td>
+      <draggable
+        v-model="list"
+        tag="tbody"
+        item-key="id"
+        :disabled="!sorting"
+      >
+        <template #item="{ element: item }">
+          <tr :class="{ 'sorting-row': sorting }">
+            <td>
+              <span
+                class="color-dot"
+                :class="{ hollow: item.card.style === 'plain' }"
+                :style="{ '--dot-color': item.card.color }"
+              />
+            </td>
+            <td>{{ item.name }}</td>
+            <td class="text-medium-emphasis">{{ item.url }}</td>
+            <td class="text-caption text-medium-emphasis">
+              {{ item.card.style === 'solid' ? '色块' : '白底' }}
+            </td>
+            <td>
+              <v-icon v-if="sorting" class="text-medium-emphasis" size="small">
+                mdi-drag-horizontal-variant
+              </v-icon>
+              <template v-else>
+                <v-btn icon="mdi-pencil" size="small" variant="text" @click="openEdit(item)" />
+                <v-btn icon="mdi-delete" size="small" variant="text" color="error" @click="remove(item)" />
+              </template>
+            </td>
+          </tr>
+        </template>
+      </draggable>
+      <tbody v-if="!list.length">
+        <tr>
+          <td colspan="5" class="text-center text-medium-emphasis py-4">暂无友链</td>
         </tr>
       </tbody>
     </v-table>
@@ -64,13 +80,30 @@
               <v-text-field v-model="form.name" label="站点名称" density="comfortable" />
               <v-text-field v-model="form.url" label="URL" density="comfortable" />
               <v-text-field v-model="form.description" label="描述" density="comfortable" />
-              <div class="d-flex align-center ga-4 mb-2">
+              <div class="d-flex align-center ga-4 mb-3">
                 <ColorField v-model="form.color" label="主题色" density="comfortable" hide-details />
                 <v-btn-toggle v-model="form.style" mandatory density="comfortable" color="primary">
                   <v-btn value="solid" size="small">色块卡</v-btn>
                   <v-btn value="plain" size="small">白底卡</v-btn>
                 </v-btn-toggle>
               </div>
+              <div class="text-caption text-medium-emphasis mb-1">
+                自定义颜色（留空时按样式从主题色推导）
+              </div>
+              <v-row dense class="mb-1">
+                <v-col cols="6">
+                  <ColorField v-model="form.backgroundColor" label="背景色" density="compact" hide-details resettable />
+                </v-col>
+                <v-col cols="6">
+                  <ColorField v-model="form.urlBarColor" label="URL 条颜色" density="compact" hide-details resettable />
+                </v-col>
+                <v-col cols="6">
+                  <ColorField v-model="form.nameColor" label="名称颜色" density="compact" hide-details resettable />
+                </v-col>
+                <v-col cols="6">
+                  <ColorField v-model="form.descriptionColor" label="描述颜色" density="compact" hide-details resettable />
+                </v-col>
+              </v-row>
               <v-text-field
                 v-if="form.style === 'solid'"
                 v-model="form.avatarUrl" label="头像 URL" density="comfortable"
@@ -96,7 +129,7 @@
               <div
                 class="preview-card"
                 :class="[`style-${form.style}`, { 'has-bg': !!form.backgroundUrl }]"
-                :style="{ '--link-color': form.color }"
+                :style="previewVars"
               >
                 <img v-if="form.backgroundUrl" class="preview-bg" :src="form.backgroundUrl" alt="" />
                 <div v-if="form.style === 'solid'" class="preview-solid">
@@ -140,7 +173,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
+import draggable from 'vuedraggable'
 import ColorField from '../components/form/ColorField.vue'
 import { api } from '../server'
 
@@ -155,6 +189,10 @@ interface Sticker {
 interface Card {
   color: string
   style: 'solid' | 'plain'
+  backgroundColor?: string
+  nameColor?: string
+  descriptionColor?: string
+  urlBarColor?: string
   avatarUrl?: string
   backgroundUrl?: string
   sticker?: Sticker
@@ -174,6 +212,8 @@ const loading = ref(true)
 const dialog = ref(false)
 const saving = ref(false)
 const editing = ref<Item | null>(null)
+const sorting = ref(false)
+const savingOrder = ref(false)
 
 const emptyForm = () => ({
   name: '',
@@ -181,6 +221,10 @@ const emptyForm = () => ({
   description: '',
   color: '#65c294',
   style: 'solid' as 'solid' | 'plain',
+  backgroundColor: '',
+  nameColor: '',
+  descriptionColor: '',
+  urlBarColor: '',
   avatarUrl: '',
   backgroundUrl: '',
   stickerUrl: '',
@@ -191,6 +235,17 @@ const emptyForm = () => ({
 })
 
 const form = ref(emptyForm())
+
+/** 预览卡片的 CSS 变量；未自定义的颜色由样式表按 style 回退默认值 */
+const previewVars = computed(() => {
+  const f = form.value
+  const vars: Record<string, string> = { '--fl-color': f.color }
+  if (f.backgroundColor) vars['--fl-bg'] = f.backgroundColor
+  if (f.nameColor) vars['--fl-name'] = f.nameColor
+  if (f.descriptionColor) vars['--fl-desc'] = f.descriptionColor
+  if (f.urlBarColor) vars['--fl-bar'] = f.urlBarColor
+  return vars
+})
 
 async function load() {
   loading.value = true
@@ -213,6 +268,10 @@ function openEdit(item: Item) {
     description: item.description ?? '',
     color: item.card.color,
     style: item.card.style,
+    backgroundColor: item.card.backgroundColor ?? '',
+    nameColor: item.card.nameColor ?? '',
+    descriptionColor: item.card.descriptionColor ?? '',
+    urlBarColor: item.card.urlBarColor ?? '',
     avatarUrl: item.card.avatarUrl ?? '',
     backgroundUrl: item.card.backgroundUrl ?? '',
     stickerUrl: item.card.sticker?.url ?? '',
@@ -228,6 +287,10 @@ function openEdit(item: Item) {
 function buildPayload() {
   const f = form.value
   const card: Card = { color: f.color || '#65c294', style: f.style }
+  if (f.backgroundColor) card.backgroundColor = f.backgroundColor
+  if (f.nameColor) card.nameColor = f.nameColor
+  if (f.descriptionColor) card.descriptionColor = f.descriptionColor
+  if (f.urlBarColor) card.urlBarColor = f.urlBarColor
   if (f.style === 'solid' && f.avatarUrl) card.avatarUrl = f.avatarUrl
   if (f.backgroundUrl) card.backgroundUrl = f.backgroundUrl
   if (f.stickerUrl) {
@@ -265,19 +328,22 @@ async function remove(item: Item) {
   if (res.ok) load()
 }
 
-/** 交换相邻两项的位置，并按新顺序重写整表 sortOrder */
-async function move(index: number, dir: 1 | -1) {
-  const next = [...list.value]
-  const [item] = next.splice(index, 1)
-  next.splice(index + dir, 0, item)
-  list.value = next
+/** 进入拖拽排序模式；再次点击时按当前列表顺序保存 sortOrder */
+async function toggleSorting() {
+  if (!sorting.value) {
+    sorting.value = true
+    return
+  }
+  savingOrder.value = true
   await Promise.all(
-    next.map((entry, i) =>
+    list.value.map((entry, i) =>
       entry.sortOrder === i
         ? Promise.resolve()
         : api['friend-links'][':id'].$put({ param: { id: entry.id }, json: { sortOrder: i } }),
     ),
   )
+  savingOrder.value = false
+  sorting.value = false
   load()
 }
 
@@ -299,6 +365,10 @@ onMounted(load)
   background: #fff;
 }
 
+.sorting-row {
+  cursor: grab;
+}
+
 /* ── 实时预览：与前台 FriendLinkCard 同款样式，固定 409x181 设计尺寸 ── */
 .preview-card {
   position: relative;
@@ -311,11 +381,11 @@ onMounted(load)
 }
 
 .preview-card.style-solid {
-  background: var(--link-color);
+  background: var(--fl-bg, var(--fl-color));
 }
 
 .preview-card.style-plain {
-  background: #fff;
+  background: var(--fl-bg, #fff);
 }
 
 .preview-bg {
@@ -347,14 +417,14 @@ onMounted(load)
   font-size: 24px;
   font-weight: 700;
   line-height: 1.2;
-  color: #fff;
+  color: var(--fl-name, #fff);
   margin: 0;
 }
 
 .preview-desc {
   font-size: 16px;
   line-height: 1.3;
-  color: rgba(255, 255, 255, 0.73);
+  color: var(--fl-desc, rgba(255, 255, 255, 0.73));
   margin: 4px 0 0;
 }
 
@@ -373,7 +443,7 @@ onMounted(load)
   font-size: 40px;
   font-weight: 900;
   line-height: 1.2;
-  color: var(--link-color);
+  color: var(--fl-name, var(--fl-color));
   margin: 0;
   text-align: center;
 }
@@ -381,13 +451,15 @@ onMounted(load)
 .preview-plain-desc {
   font-size: 13.5px;
   font-weight: 700;
-  color: color-mix(in srgb, var(--link-color) 72%, transparent);
+  color: var(--fl-desc, color-mix(in srgb, var(--fl-color) 72%, transparent));
   margin: 2px 0 0;
   text-align: center;
 }
 
+/* 贴纸覆盖在 URL 条之上 */
 .preview-sticker {
   position: absolute;
+  z-index: 2;
   pointer-events: none;
 }
 
@@ -396,6 +468,7 @@ onMounted(load)
   left: 0;
   right: 0;
   bottom: 0;
+  z-index: 1;
   height: 30px;
   display: flex;
   align-items: center;
@@ -408,17 +481,17 @@ onMounted(load)
 }
 
 .preview-card.style-solid .preview-url-bar {
-  background: rgba(255, 255, 255, 0.6);
+  background: var(--fl-bar, rgba(255, 255, 255, 0.6));
   color: #fff;
 }
 
 .preview-card.style-plain .preview-url-bar {
-  background: color-mix(in srgb, var(--link-color) 55%, transparent);
+  background: var(--fl-bar, color-mix(in srgb, var(--fl-color) 55%, transparent));
   color: #fff;
 }
 
 .preview-card.has-bg .preview-url-bar {
-  background: rgba(255, 255, 255, 0.25);
+  background: var(--fl-bar, rgba(255, 255, 255, 0.25));
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
   color: #fff;

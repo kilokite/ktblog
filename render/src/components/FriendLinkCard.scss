@@ -5,20 +5,13 @@
   border-radius: 16px;
   overflow: hidden;
   text-decoration: none;
-  box-shadow: var(--shadow);
-  transition: transform 0.25s ease, box-shadow 0.25s ease;
-
-  &:hover {
-    transform: translateY(-4px);
-    box-shadow: rgba(0, 0, 0, 0.1) 0 14px 24px -6px, rgba(0, 0, 0, 0.04) 0 0 24px;
-  }
 
   &.style-solid {
-    background: var(--link-color);
+    background: var(--fl-bg, var(--fl-color));
   }
 
   &.style-plain {
-    background: #fff;
+    background: var(--fl-bg, #fff);
   }
 
   .card-bg {
@@ -51,14 +44,14 @@
       font-size: 24px;
       font-weight: 700;
       line-height: 1.2;
-      color: #fff;
+      color: var(--fl-name, #fff);
       margin: 0;
     }
 
     .desc {
       font-size: 16px;
       line-height: 1.3;
-      color: rgba(255, 255, 255, 0.73);
+      color: var(--fl-desc, rgba(255, 255, 255, 0.73));
       margin: 4px 0 0;
     }
   }
@@ -79,7 +72,7 @@
       font-size: 40px;
       font-weight: 900;
       line-height: 1.2;
-      color: var(--link-color);
+      color: var(--fl-name, var(--fl-color));
       margin: 0;
       text-align: center;
     }
@@ -87,14 +80,16 @@
     .plain-desc {
       font-size: 13.5px;
       font-weight: 700;
-      color: color-mix(in srgb, var(--link-color) 72%, transparent);
+      color: var(--fl-desc, color-mix(in srgb, var(--fl-color) 72%, transparent));
       margin: 2px 0 0;
       text-align: center;
     }
   }
 
+  // 贴纸覆盖在 URL 条之上
   .sticker {
     position: absolute;
+    z-index: 2;
     pointer-events: none;
   }
 
@@ -104,6 +99,7 @@
     left: 0;
     right: 0;
     bottom: 0;
+    z-index: 1;
     height: 30px;
     display: flex;
     align-items: center;
@@ -116,18 +112,18 @@
   }
 
   &.style-solid .url-bar {
-    background: rgba(255, 255, 255, 0.6);
+    background: var(--fl-bar, rgba(255, 255, 255, 0.6));
     color: #fff;
   }
 
   &.style-plain .url-bar {
-    background: color-mix(in srgb, var(--link-color) 55%, transparent);
+    background: var(--fl-bar, color-mix(in srgb, var(--fl-color) 55%, transparent));
     color: #fff;
   }
 
   // 有背景图时链接条改用毛玻璃
   &.has-bg .url-bar {
-    background: rgba(255, 255, 255, 0.25);
+    background: var(--fl-bar, rgba(255, 255, 255, 0.25));
     backdrop-filter: blur(8px);
     -webkit-backdrop-filter: blur(8px);
     color: #fff;

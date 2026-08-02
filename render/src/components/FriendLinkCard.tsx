@@ -20,8 +20,23 @@ export interface FriendLinkData {
 export default function FriendLinkCard(props: { link: FriendLinkData }) {
   const card = () => props.link.card
 
+  /**
+   * 自定义颜色以 CSS 变量下发；未设置的变量由样式表按 style 回退到主题色默认值。
+   * 变量带 --fl- 前缀，避免和全局 token（如 index.scss 的 --card-bg）冲突。
+   */
+  const cssVars = () => {
+    const c = card()
+    const vars: Record<string, string> = { '--fl-color': c.color }
+    if (c.backgroundColor) vars['--fl-bg'] = c.backgroundColor
+    if (c.nameColor) vars['--fl-name'] = c.nameColor
+    if (c.descriptionColor) vars['--fl-desc'] = c.descriptionColor
+    if (c.urlBarColor) vars['--fl-bar'] = c.urlBarColor
+    return vars
+  }
+
   return (
     <a
+      id={`friend-link-${props.link.id}`}
       class="friend-link-card"
       classList={{
         'style-solid': card().style === 'solid',
@@ -31,7 +46,7 @@ export default function FriendLinkCard(props: { link: FriendLinkData }) {
       href={props.link.url}
       target="_blank"
       rel="noopener noreferrer"
-      style={{ '--link-color': card().color }}
+      style={cssVars()}
     >
       <Show when={card().backgroundUrl}>
         <img class="card-bg" src={card().backgroundUrl} alt="" />

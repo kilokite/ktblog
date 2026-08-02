@@ -15,10 +15,15 @@ const stickerSchema = z.object({
 
 /** 卡片外观配置，整体存入 friend_links.card JSON 列 */
 const cardSchema = z.object({
-  // 主题色（hex）
+  // 主题色（hex），用于主题色汇总卡圆点，也是下方各颜色未自定义时的默认来源
   color: z.string().min(1).max(32),
   // solid=色块卡（主题色背景+头像） / plain=白底大字卡（主题色文字）
   style: z.enum(['solid', 'plain']),
+  // 以下颜色均可选，留空时按 style 从主题色推导默认值
+  backgroundColor: z.string().max(32).optional(),
+  nameColor: z.string().max(32).optional(),
+  descriptionColor: z.string().max(32).optional(),
+  urlBarColor: z.string().max(32).optional(),
   avatarUrl: z.string().max(512).optional(),
   backgroundUrl: z.string().max(512).optional(),
   sticker: stickerSchema.optional(),

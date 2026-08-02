@@ -38,11 +38,17 @@ export default function FriendLinks() {
               <div class="friend-panel friend-colors-card">
                 <For each={links()}>
                   {(link) => (
-                    <span
+                    <button
+                      type="button"
                       class="color-dot"
                       classList={{ hollow: link.card.style === 'plain' }}
                       style={{ '--dot-color': link.card.color }}
-                      title={link.name}
+                      data-tooltip={link.name}
+                      onClick={() =>
+                        document
+                          .getElementById(`friend-link-${link.id}`)
+                          ?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+                      }
                     />
                   )}
                 </For>
