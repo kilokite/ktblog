@@ -12,9 +12,9 @@ const createSchema = z.object({
   summary: z.string().optional(),
   coverUrl: z.string().optional(),
   published: z.boolean().optional(),
-  categoryId: z.string().optional(),
-  seriesId: z.string().optional(),
-  seriesOrder: z.number().int().optional(),
+  categoryId: z.string().nullable().optional(),
+  seriesId: z.string().nullable().optional(),
+  seriesOrder: z.number().int().nullable().optional(),
   tagIds: z.array(z.string()).optional(),
 })
 
@@ -26,6 +26,7 @@ const postInclude = {
   author: { select: userPublicSelect },
   category: true,
   tags: { include: { tag: true } },
+  series: true,
 }
 
 const publicPostInclude = {
@@ -99,18 +100,22 @@ const posts = new Hono()
     const size = Math.min(100, Math.max(1, Number(c.req.query('size') ?? 20)))
     const categoryId = c.req.query('categoryId')
     const tagId = c.req.query('tagId')
+    const seriesId = c.req.query('seriesId')
 
     const where = {
       published: true,
       ...(categoryId && { categoryId }),
       ...(tagId && { tags: { some: { tagId } } }),
+      ...(seriesId && { seriesId }),
     }
 
     const [posts, total] = await Promise.all([
       prisma.post.findMany({
         where,
         select: publicListSelect,
-        orderBy: { publishedAt: 'desc' },
+        orderBy: seriesId
+          ? [{ seriesOrder: 'asc' }, { publishedAt: 'asc' }]
+          : { publishedAt: 'desc' },
         skip: (page - 1) * size,
         take: size,
       }),
@@ -125,7 +130,24 @@ const posts = new Hono()
       include: { ...publicPostInclude, series: true },
     })
     if (!post) return c.json({ error: 'not_found' }, 404)
-    return c.json(post)
+    if (!post.seriesId || !post.series) return c.json({ ...post, series: null })
+
+    const seriesPosts = await prisma.post.findMany({
+      where: { seriesId: post.seriesId, published: true },
+      select: { id: true, title: true, slug: true },
+      orderBy: [{ seriesOrder: 'asc' }, { createdAt: 'asc' }],
+    })
+    const index = seriesPosts.findIndex((item) => item.id === post.id)
+    return c.json({
+      ...post,
+      series: {
+        ...post.series,
+        total: seriesPosts.length,
+        index: index + 1,
+        previous: index > 0 ? seriesPosts[index - 1] : null,
+        next: index >= 0 && index < seriesPosts.length - 1 ? seriesPosts[index + 1] : null,
+      },
+    })
   })
   .post('/', authMiddleware, zValidator('json', createSchema), async (c) => {
     const { tagIds, ...fields } = c.req.valid('json')

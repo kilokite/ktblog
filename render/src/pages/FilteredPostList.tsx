@@ -9,7 +9,7 @@ import './PostList.scss'
 import './FilteredPostList.scss'
 
 /**
- * 标签 / 分类的文章列表页，同时服务 /tag/:slug 与 /category/:slug 两个路由。
+ * 标签、分类与系列的文章列表页。
  * 由于文章筛选接口只接受 id，会先从对应列表接口按 slug 解析出条目，
  * 再拉取该条目下的已发布文章；条目名称作为页面大标题展示在 hero 背景上。
  */
@@ -20,18 +20,34 @@ export default function FilteredPostList() {
   const siteConfig = useSiteConfig()
 
   const source = createMemo(() => ({
-    kind: location.pathname.startsWith('/tag/') ? ('tag' as const) : ('category' as const),
+    kind: location.pathname.startsWith('/tag/')
+      ? ('tag' as const)
+      : location.pathname.startsWith('/series/')
+        ? ('series' as const)
+        : ('category' as const),
     slug: params.slug,
   }))
 
   const [data] = createResource(source, async ({ kind, slug }) => {
-    const listRes = kind === 'tag' ? await api.tags.$get() : await api.categories.$get()
+    const listRes = kind === 'tag'
+      ? await api.tags.$get()
+      : kind === 'series'
+        ? await api.series.$get()
+        : await api.categories.$get()
     if (!listRes.ok) return null
-    const entry = (await listRes.json()).find((e) => e.slug === slug)
-    if (!entry) return null
+    const rawEntry = (await listRes.json()).find((entry) => entry.slug === slug)
+    if (!rawEntry) return null
+    const entry = {
+      ...rawEntry,
+      name: 'title' in rawEntry ? rawEntry.title : rawEntry.name,
+    }
 
     const res = await api.posts.$get({
-      query: kind === 'tag' ? { tagId: entry.id } : { categoryId: entry.id },
+      query: kind === 'tag'
+        ? { tagId: entry.id }
+        : kind === 'series'
+          ? { seriesId: entry.id }
+          : { categoryId: entry.id },
     })
     if (!res.ok) return null
     return { entry, ...(await res.json()) }

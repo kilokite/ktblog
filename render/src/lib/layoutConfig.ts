@@ -18,7 +18,11 @@ const COMPACT_CONFIG: LayoutConfig = { className: "layout-compact" };
 export function getLayoutConfig(pathname: string): LayoutConfig {
 	if (pathname in LAYOUT_CONFIGS) return LAYOUT_CONFIGS[pathname];
 	if (pathname.startsWith("/post/")) return LAYOUT_CONFIGS["/post/:slug"];
-	if (pathname.startsWith("/tag/") || pathname.startsWith("/category/")) {
+	if (
+		pathname.startsWith("/tag/")
+		|| pathname.startsWith("/category/")
+		|| pathname.startsWith("/series/")
+	) {
 		return COMPACT_CONFIG;
 	}
 	return DEFAULT_CONFIG;

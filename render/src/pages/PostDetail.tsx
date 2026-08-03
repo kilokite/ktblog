@@ -1,5 +1,5 @@
 import { createResource, For, Show, Suspense } from 'solid-js'
-import { useParams } from '@solidjs/router'
+import { A, useParams } from '@solidjs/router'
 import { useApi } from '../lib/api'
 import { useSiteConfig } from '../lib/site-config'
 import { fmtDate } from '../lib/utils'
@@ -61,6 +61,41 @@ export default function PostDetail() {
                     )}
                   </Show>
                   <div class="article-body" innerHTML={data.content} />
+                  <Show when={data.series}>
+                    {(series) => (
+                      <nav class="series-nav" aria-label={`系列：${series().title}`}>
+                        <div class="series-heading">
+                          <A href={`/series/${series().slug}`} class="series-name">
+                            {series().title}
+                          </A>
+                          <span class="series-progress">
+                            {series().index} / {series().total}
+                          </span>
+                        </div>
+                        <Show when={series().description}>
+                          {(description) => <p class="series-description">{description()}</p>}
+                        </Show>
+                        <div class="series-links">
+                          <Show when={series().previous} fallback={<span />}>
+                            {(previous) => (
+                              <A href={`/post/${previous().slug}`} class="series-link series-link--previous">
+                                <small>← 上一篇</small>
+                                <span>{previous().title}</span>
+                              </A>
+                            )}
+                          </Show>
+                          <Show when={series().next}>
+                            {(next) => (
+                              <A href={`/post/${next().slug}`} class="series-link series-link--next">
+                                <small>下一篇 →</small>
+                                <span>{next().title}</span>
+                              </A>
+                            )}
+                          </Show>
+                        </div>
+                      </nav>
+                    )}
+                  </Show>
                 </>
               )
             }}

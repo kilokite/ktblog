@@ -10,6 +10,7 @@ import iconPacks from './icon-packs.js'
 import friendLinks from './friend-links.js'
 import images from './images.js'
 import admin from './admin.js'
+import series from './series.js'
 
 let num = 0
 
@@ -26,6 +27,7 @@ const api = new Hono()
   .route('/posts', posts)
   .route('/categories', categories)
   .route('/tags', tags)
+  .route('/series', series)
   .route('/stats', stats)
   .route('/site-config', siteConfig)
   .route('/icon-packs', iconPacks)

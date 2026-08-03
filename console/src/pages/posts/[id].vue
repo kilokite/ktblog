@@ -148,30 +148,27 @@
 
           <v-divider class="my-3" />
 
-          <!-- 系列 (可折叠) -->
-          <v-expansion-panels variant="accordion" flat>
-            <v-expansion-panel>
-              <v-expansion-panel-title class="px-0 text-subtitle-2 text-medium-emphasis">
-                系列
-              </v-expansion-panel-title>
-              <v-expansion-panel-text class="panel-flush">
-                <v-text-field
-                  v-model="form.seriesId"
-                  label="系列 ID"
-                  hide-details
-                  density="compact"
-                />
-                <v-text-field
-                  v-model.number="form.seriesOrder"
-                  label="排序"
-                  type="number"
-                  hide-details
-                  density="compact"
-                  class="mt-3"
-                />
-              </v-expansion-panel-text>
-            </v-expansion-panel>
-          </v-expansion-panels>
+          <!-- 系列 -->
+          <div class="text-subtitle-2 text-medium-emphasis mb-2">系列</div>
+          <v-select
+            v-model="form.seriesId"
+            :items="seriesList"
+            item-title="title"
+            item-value="id"
+            label="所属系列"
+            clearable
+            hide-details
+            density="compact"
+          />
+          <v-text-field
+            v-if="form.seriesId"
+            v-model.number="form.seriesOrder"
+            label="系列内排序"
+            type="number"
+            hide-details
+            density="compact"
+            class="mt-3"
+          />
         </div>
       </div>
     </div>
@@ -185,6 +182,7 @@ import IconImageField from '../../components/form/IconImageField.vue'
 import { api, resolveAssetUrl } from '../../server'
 
 type TaxonomyItem = { id: string; name: string; slug: string }
+type SeriesItem = { id: string; title: string; slug: string }
 
 const route = useRoute()
 const router = useRouter()
@@ -199,6 +197,7 @@ const slugManual = ref(false)
 
 const categories = ref<TaxonomyItem[]>([])
 const tags = ref<TaxonomyItem[]>([])
+const seriesList = ref<SeriesItem[]>([])
 
 const form = ref({
   title: '',
@@ -208,7 +207,7 @@ const form = ref({
   coverUrl: '',
   categoryId: null as string | null,
   tagIds: [] as string[],
-  seriesId: '',
+  seriesId: null as string | null,
   seriesOrder: undefined as number | undefined,
   published: false,
 })
@@ -247,12 +246,14 @@ function onKeydown(e: KeyboardEvent) {
 }
 
 async function loadTaxonomies() {
-  const [catRes, tagRes] = await Promise.all([
+  const [catRes, tagRes, seriesRes] = await Promise.all([
     api.categories.$get(),
     api.tags.$get(),
+    api.series.$get(),
   ])
   if (catRes.ok) categories.value = await catRes.json() as TaxonomyItem[]
   if (tagRes.ok) tags.value = await tagRes.json() as TaxonomyItem[]
+  if (seriesRes.ok) seriesList.value = await seriesRes.json() as SeriesItem[]
 }
 
 onMounted(async () => {
@@ -276,7 +277,7 @@ onMounted(async () => {
       coverUrl: post.coverUrl ?? '',
       categoryId: post.categoryId ?? null,
       tagIds: post.tags?.map((t: { tag: { id: string } }) => t.tag.id) ?? [],
-      seriesId: post.seriesId ?? '',
+      seriesId: post.seriesId ?? null,
       seriesOrder: post.seriesOrder ?? undefined,
       published: post.published,
     }
@@ -300,9 +301,9 @@ async function save() {
     content: form.value.content,
     summary: form.value.summary || undefined,
     coverUrl: form.value.coverUrl || undefined,
-    categoryId: form.value.categoryId || undefined,
-    seriesId: form.value.seriesId || undefined,
-    seriesOrder: form.value.seriesOrder,
+    categoryId: form.value.categoryId,
+    seriesId: form.value.seriesId,
+    seriesOrder: form.value.seriesId ? form.value.seriesOrder : null,
     published: form.value.published,
     tagIds: form.value.tagIds,
   }

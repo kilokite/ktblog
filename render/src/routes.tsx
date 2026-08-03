@@ -17,6 +17,7 @@ export function Routes() {
       <Route path="/profile" component={Profile} />
       <Route path="/tag/:slug" component={FilteredPostList} />
       <Route path="/category/:slug" component={FilteredPostList} />
+      <Route path="/series/:slug" component={FilteredPostList} />
       <Route path="/friends" component={FriendLinks} />
     </>
   )
