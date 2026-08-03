@@ -1,16 +1,18 @@
-import { createResource, For, Show, Suspense } from 'solid-js'
+import { createResource, createSignal, For, Show, Suspense } from 'solid-js'
 import { A, useParams } from '@solidjs/router'
 import { useApi } from '../lib/api'
 import { useSiteConfig } from '../lib/site-config'
 import { fmtDate } from '../lib/utils'
 import Loading from '../components/Loading'
 import Sidebar from '../components/sidebar/Sidebar'
+import PostAsideCard from '../components/sidebar/PostAsideCard'
 import './PostDetail.scss'
 
 export default function PostDetail() {
   const params = useParams<{ slug: string }>()
   const api = useApi()
   const siteConfig = useSiteConfig()
+  const [bodyEl, setBodyEl] = createSignal<HTMLElement>()
 
   const [post] = createResource(
     () => params.slug,
@@ -60,7 +62,7 @@ export default function PostDetail() {
                       </figure>
                     )}
                   </Show>
-                  <div class="article-body" innerHTML={data.content} />
+                  <div class="article-body" innerHTML={data.content} ref={setBodyEl} />
                   <Show when={data.series}>
                     {(series) => (
                       <nav class="series-nav" aria-label={`系列：${series().title}`}>
@@ -103,7 +105,11 @@ export default function PostDetail() {
         </Suspense>
       </main>
 
-      <Sidebar />
+      <Sidebar>
+        <Show when={post()}>
+          {(p) => <PostAsideCard postId={p().id} body={bodyEl()} />}
+        </Show>
+      </Sidebar>
     </section>
   )
 }

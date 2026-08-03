@@ -1,0 +1,121 @@
+.post-aside-card {
+  box-sizing: border-box;
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--card-bg);
+
+  .pa-toc {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin-bottom: 12px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border);
+    max-height: min(340px, calc(100vh - 260px));
+    overflow-y: auto;
+  }
+
+  .pa-toc-item {
+    padding: 5px 10px;
+    border-radius: 8px;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--summary-color);
+    text-decoration: none;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    transition: color 0.15s, background 0.15s;
+
+    &:hover {
+      color: var(--accent);
+      background: var(--accent-bg);
+    }
+
+    &.active {
+      color: var(--accent);
+      background: var(--accent-bg);
+      font-weight: 600;
+    }
+
+    &.pa-depth-2 {
+      padding-left: 22px;
+    }
+
+    &.pa-depth-3 {
+      padding-left: 34px;
+      font-size: 12px;
+    }
+  }
+
+  .pa-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 4px;
+  }
+
+  // 点赞：平时轮廓爱心，点赞后填充
+  .pa-like {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px;
+    border: none;
+    background: none;
+    color: var(--summary-color);
+    font-size: 13px;
+    cursor: pointer;
+    transition: color 0.2s ease;
+
+    svg {
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 2;
+      transition: transform 0.2s ease, fill 0.2s ease;
+    }
+
+    .pa-like-count {
+      font-family: 'Work Sans', var(--sans);
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+    }
+
+    &:hover:not(:disabled) {
+      color: #ff6699;
+
+      svg {
+        transform: scale(1.12);
+      }
+    }
+
+    &:active:not(:disabled) svg {
+      transform: scale(0.9);
+    }
+
+    &.liked {
+      color: #ff6699;
+
+      svg {
+        fill: currentColor;
+      }
+    }
+
+    &:disabled {
+      opacity: 0.5;
+      cursor: default;
+    }
+  }
+
+  .pa-progress {
+    font-family: 'Work Sans', var(--sans);
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--date-color);
+    font-variant-numeric: tabular-nums;
+  }
+
+  @media (max-width: 1024px) {
+    flex: 1 1 100%;
+  }
+}

@@ -20,6 +20,9 @@ const createSchema = z.object({
 
 const updateSchema = createSchema.partial()
 
+/** 点赞接口的访客标识（客户端生成并持久化的 UUID，对应 Reaction.visitorId） */
+const visitorIdSchema = z.string().uuid()
+
 const publicAuthorSelect = { displayName: true } as const
 
 const postInclude = {
@@ -149,6 +152,53 @@ const posts = new Hono()
       },
     })
   })
+  .get(
+    '/:id/reactions',
+    zValidator('query', z.object({ visitorId: visitorIdSchema.optional() })),
+    async (c) => {
+      const postId = c.req.param('id')
+      const { visitorId } = c.req.valid('query')
+
+      const [count, existing] = await Promise.all([
+        prisma.reaction.count({ where: { postId } }),
+        visitorId
+          ? prisma.reaction.findUnique({
+              where: { postId_visitorId: { postId, visitorId } },
+            })
+          : null,
+      ])
+
+      return c.json({ count, liked: !!existing })
+    },
+  )
+  .post(
+    '/:id/reactions',
+    zValidator('json', z.object({ visitorId: visitorIdSchema })),
+    async (c) => {
+      const postId = c.req.param('id')
+      const { visitorId } = c.req.valid('json')
+
+      const post = await prisma.post.findFirst({
+        where: { id: postId, published: true },
+        select: { id: true },
+      })
+      if (!post) return c.json({ error: 'not_found' }, 404)
+
+      const existing = await prisma.reaction.findUnique({
+        where: { postId_visitorId: { postId, visitorId } },
+      })
+      if (existing) {
+        await prisma.reaction.delete({
+          where: { postId_visitorId: { postId, visitorId } },
+        })
+      } else {
+        await prisma.reaction.create({ data: { postId, visitorId } })
+      }
+
+      const count = await prisma.reaction.count({ where: { postId } })
+      return c.json({ count, liked: !existing })
+    },
+  )
   .post('/', authMiddleware, zValidator('json', createSchema), async (c) => {
     const { tagIds, ...fields } = c.req.valid('json')
     const user = c.get('user')

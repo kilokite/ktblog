@@ -1,4 +1,4 @@
-import { For, Show, type JSX } from 'solid-js'
+import { For, Show, type JSX, type ParentProps } from 'solid-js'
 import type { SidebarCardKey } from '@server/lib/site-config-schema'
 import ProfileCard from './ProfileCard'
 import NowPlayingCard from './NowPlayingCard'
@@ -7,7 +7,7 @@ import TagPoolCard from './TagPoolCard'
 import { useSiteConfig } from '../../lib/site-config'
 import './Sidebar.scss'
 
-export default function Sidebar() {
+export default function Sidebar(props: ParentProps) {
   const siteConfig = useSiteConfig()
   const cards = () => siteConfig().renderUi.sidebar.cards
 
@@ -28,6 +28,7 @@ export default function Sidebar() {
       <For each={siteConfig().renderUi.sidebar.cardOrder}>
         {(key) => <Show when={cards()[key]}>{renderCard[key]()}</Show>}
       </For>
+      {props.children}
     </aside>
   )
 }
