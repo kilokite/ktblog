@@ -33,36 +33,38 @@ export default function PostDetail() {
               const dateStr = fmtDate(data.publishedAt ?? data.createdAt)
               return (
                 <>
-                  <header class="article-header">
-                    <div class="article-meta">
-                      <Show when={data.category}>
-                        {(cat) => <span class="article-category">#{cat().name}</span>}
-                      </Show>
-                      <Show when={data.tags?.length}>
-                        <For each={data.tags}>
-                          {(t) => <span class="article-tag">#{t.tag.name}</span>}
-                        </For>
-                      </Show>
-                      {/* <Show when={data.author}>
-                        {(author) => (
-                          <div class="article-author">
-                            <span class="author-name">{author().displayName}</span>
-                          </div>
-                        )}
-                      </Show> */}
-                      <span class="article-date">{dateStr}</span>
-                    </div>
-                    <h1 class="article-title">{data.title}</h1>
-                  </header>
+                  <article class="article-card">
+                    <header class="article-header">
+                      <div class="article-meta">
+                        <Show when={data.category}>
+                          {(cat) => <span class="article-category">#{cat().name}</span>}
+                        </Show>
+                        <Show when={data.tags?.length}>
+                          <For each={data.tags}>
+                            {(t) => <span class="article-tag">#{t.tag.name}</span>}
+                          </For>
+                        </Show>
+                        {/* <Show when={data.author}>
+                          {(author) => (
+                            <div class="article-author">
+                              <span class="author-name">{author().displayName}</span>
+                            </div>
+                          )}
+                        </Show> */}
+                        <span class="article-date">{dateStr}</span>
+                      </div>
+                      <h1 class="article-title">{data.title}</h1>
+                    </header>
 
-                  <Show when={data.coverUrl}>
-                    {(url) => (
-                      <figure class="article-cover">
-                        <img src={url()} alt="" />
-                      </figure>
-                    )}
-                  </Show>
-                  <div class="article-body" innerHTML={data.content} ref={setBodyEl} />
+                    <Show when={data.coverUrl}>
+                      {(url) => (
+                        <figure class="article-cover">
+                          <img src={url()} alt="" />
+                        </figure>
+                      )}
+                    </Show>
+                    <div class="article-body" innerHTML={data.content} ref={setBodyEl} />
+                  </article>
                   <Show when={data.series}>
                     {(series) => (
                       <nav class="series-nav" aria-label={`系列：${series().title}`}>

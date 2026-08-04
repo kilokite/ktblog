@@ -20,9 +20,16 @@
 }
 
 .detail-article {
-  background: var(--card-bg);
-  border-radius: 16px;
-  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-width: 0;
+
+  .article-card {
+    background: var(--card-bg);
+    border-radius: 16px;
+    overflow: hidden;
+  }
 
   .article-header {
     padding: 32px 32px 0;
@@ -79,18 +86,12 @@
   }
 
   .series-nav {
-    margin: 0 32px 32px;
-    padding: 20px 24px;
-    background: var(--accent-bg);
-    border-radius: 12px;
-
-    @media (max-width: 1024px) {
-      margin: 0 28px 28px;
-    }
+    padding: 24px 28px;
+    background: var(--card-bg);
+    border-radius: 16px;
 
     @media (max-width: 640px) {
-      margin: 0 20px 20px;
-      padding: 16px;
+      padding: 20px;
     }
   }
 
@@ -229,10 +230,6 @@
     color: var(--summary-color);
     word-break: break-word;
     overflow-wrap: break-word;
-
-    &:has(+ .series-nav) {
-      padding-bottom: 24px;
-    }
 
     h1 {
       font-size: 28px;
