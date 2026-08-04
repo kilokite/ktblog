@@ -2,7 +2,7 @@ import { Hono } from 'hono'
 import { zValidator } from '@hono/zod-validator'
 import { z } from 'zod'
 import { prisma } from '../lib/prisma.js'
-import { renderMarkdown } from '../lib/markdown/index.js'
+import { renderMarkdownCached } from '../lib/markdown/cache.js'
 import { authMiddleware } from '../middleware/auth.js'
 import { userPublicSelect } from '../lib/select.js'
 
@@ -135,7 +135,7 @@ const posts = new Hono()
     })
     if (!post) return c.json({ error: 'not_found' }, 404)
 
-    const content = await renderMarkdown(post.content)
+    const content = await renderMarkdownCached(post.content)
 
     if (!post.seriesId || !post.series) {
       return c.json({ ...post, content, series: null })
