@@ -1,5 +1,6 @@
 import { createResource, For, Show, Suspense } from 'solid-js'
 import { A } from '@solidjs/router'
+import { Archive as ArchiveIcon } from 'lucide-solid'
 import { useApi } from '../lib/api'
 import { useSiteConfig } from '../lib/site-config'
 import Loading from '../components/Loading'
@@ -92,7 +93,10 @@ function ArchiveList(props: { posts: ArchivePost[]; total: number }) {
     <div class="archive-container">
       <header class="archive-header">
         <h1 class="archive-title">{archiveConfig().title}</h1>
-        <p class="archive-count">{countText()}</p>
+        <p class="archive-count">
+          <ArchiveIcon size={15} aria-hidden="true" />
+          {countText()}
+        </p>
       </header>
 
       <div class="archive-list">

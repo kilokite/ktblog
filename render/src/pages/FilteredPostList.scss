@@ -10,6 +10,9 @@
   width: 100%;
 
   h1 {
+    display: flex;
+    align-items: center;
+    gap: 12px;
     font-family: 'Noto Serif SC', 'Noto Serif', serif;
     font-size: 43px;
     font-weight: 900;

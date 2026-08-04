@@ -1,4 +1,5 @@
 import { createResource, For, Suspense } from 'solid-js'
+import { Inbox } from 'lucide-solid'
 import { useApi } from '../lib/api'
 import { useSiteConfig } from '../lib/site-config'
 import PostCard from '../components/PostCard'
@@ -20,7 +21,15 @@ export default function PostList() {
       <section class="content-grid">
         <div class="posts-main">
           <Suspense fallback={<Loading />}>
-            <For each={data()?.posts} fallback={<p>{siteConfig().renderUi.messages.noPosts}</p>}>
+            <For
+              each={data()?.posts}
+              fallback={
+                <div class="posts-empty">
+                  <Inbox size={32} aria-hidden="true" />
+                  <p>{siteConfig().renderUi.messages.noPosts}</p>
+                </div>
+              }
+            >
               {(post) => <PostCard post={post} />}
             </For>
           </Suspense>

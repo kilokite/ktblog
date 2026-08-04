@@ -1,7 +1,7 @@
 import { createResource, createSignal, For, Show, Suspense } from 'solid-js'
 import { A, useParams } from '@solidjs/router'
+import { BookMarked, CalendarDays, ChevronLeft, ChevronRight } from 'lucide-solid'
 import { useApi } from '../lib/api'
-import { useSiteConfig } from '../lib/site-config'
 import { fmtDate } from '../lib/utils'
 import Loading from '../components/Loading'
 import Sidebar from '../components/sidebar/Sidebar'
@@ -11,7 +11,6 @@ import './PostDetail.scss'
 export default function PostDetail() {
   const params = useParams<{ slug: string }>()
   const api = useApi()
-  const siteConfig = useSiteConfig()
   const [bodyEl, setBodyEl] = createSignal<HTMLElement>()
 
   const [post] = createResource(
@@ -27,7 +26,7 @@ export default function PostDetail() {
     <section class="detail-grid">
       <main class="detail-article">
         <Suspense fallback={<Loading variant="detail" />}>
-          <Show when={post()} fallback={<p>{siteConfig().renderUi.messages.postNotFound}</p>}>
+          <Show when={post()}>
             {(p) => {
               const data = p()
               const dateStr = fmtDate(data.publishedAt ?? data.createdAt)
@@ -37,7 +36,7 @@ export default function PostDetail() {
                     <header class="article-header">
                       <div class="article-meta">
                         <Show when={data.category}>
-                          {(cat) => <span class="article-category">#{cat().name}</span>}
+                          {(cat) => <span class="article-category">{cat().name}</span>}
                         </Show>
                         <Show when={data.tags?.length}>
                           <For each={data.tags}>
@@ -51,7 +50,10 @@ export default function PostDetail() {
                             </div>
                           )}
                         </Show> */}
-                        <span class="article-date">{dateStr}</span>
+                        <span class="article-date">
+                          <CalendarDays size={13} aria-hidden="true" />
+                          {dateStr}
+                        </span>
                       </div>
                       <h1 class="article-title">{data.title}</h1>
                     </header>
@@ -69,9 +71,12 @@ export default function PostDetail() {
                     {(series) => (
                       <nav class="series-nav" aria-label={`系列：${series().title}`}>
                         <div class="series-heading">
-                          <A href={`/series/${series().slug}`} class="series-name">
-                            {series().title}
-                          </A>
+                          <div class="series-title">
+                            <BookMarked size={19} aria-hidden="true" />
+                            <A href={`/series/${series().slug}`} class="series-name">
+                              {series().title}
+                            </A>
+                          </div>
                           <span class="series-progress">
                             {series().index} / {series().total}
                           </span>
@@ -83,7 +88,7 @@ export default function PostDetail() {
                           <Show when={series().previous} fallback={<span />}>
                             {(previous) => (
                               <A href={`/post/${previous().slug}`} class="series-link series-link--previous">
-                                <small>← 上一篇</small>
+                                <small><ChevronLeft size={13} aria-hidden="true" />上一篇</small>
                                 <span>{previous().title}</span>
                               </A>
                             )}
@@ -91,7 +96,7 @@ export default function PostDetail() {
                           <Show when={series().next}>
                             {(next) => (
                               <A href={`/post/${next().slug}`} class="series-link series-link--next">
-                                <small>下一篇 →</small>
+                                <small>下一篇<ChevronRight size={13} aria-hidden="true" /></small>
                                 <span>{next().title}</span>
                               </A>
                             )}

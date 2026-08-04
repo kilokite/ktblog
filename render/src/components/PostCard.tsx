@@ -23,7 +23,7 @@ export default function PostCard(props: { post: PostCardData }) {
             {(t) => <span class="post-tag">#{t().tag.name}</span>}
           </Show>
           <Show when={!props.post.tags?.[0] && props.post.category}>
-            {(cat) => <span class="post-category">#{cat().name}</span>}
+            {(cat) => <span class="post-category">{cat().name}</span>}
           </Show>
           <span class="post-date">
             {fmtDate(props.post.publishedAt ?? props.post.createdAt)}

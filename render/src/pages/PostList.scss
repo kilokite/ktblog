@@ -14,6 +14,22 @@
     min-width: 0;
   }
 
+  .posts-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    padding: 64px 24px;
+    border-radius: 16px;
+    background: var(--card-bg);
+    color: var(--date-color);
+
+    p {
+      margin: 0;
+      color: var(--summary-color);
+    }
+  }
+
   @media (max-width: 1024px) {
     grid-template-columns: 1fr;
     gap: 24px;

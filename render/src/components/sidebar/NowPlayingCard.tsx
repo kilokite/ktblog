@@ -1,4 +1,5 @@
 import { createEffect, createSignal, For, on, Show } from 'solid-js'
+import { AudioLines, Pause, Play, SkipBack, SkipForward } from 'lucide-solid'
 import { useSiteConfig } from '../../lib/site-config'
 import './NowPlayingCard.scss'
 
@@ -73,43 +74,24 @@ export default function NowPlayingCard() {
       <div class="now-playing-controls">
         <Show
           when={track()}
-          fallback={
-            <svg viewBox="0 0 10 12" width="10" height="12" fill="currentColor">
-              <rect x="0" y="2" width="2" height="8" />
-              <rect x="4" y="0" width="2" height="12" />
-              <rect x="8" y="2" width="2" height="8" />
-            </svg>
-          }
+          fallback={<AudioLines size={16} aria-hidden="true" />}
         >
           <Show when={playlist().length > 1}>
             <button class="np-btn" aria-label="上一首" onClick={() => skip(-1)}>
-              <svg viewBox="0 0 12 12" width="12" height="12" fill="currentColor">
-                <rect x="0" y="0" width="2" height="12" />
-                <path d="M12 0v12L3 6z" />
-              </svg>
+              <SkipBack size={14} fill="currentColor" aria-hidden="true" />
             </button>
           </Show>
           <button class="np-btn np-btn-main" aria-label={playing() ? '暂停' : '播放'} onClick={toggle}>
             <Show
               when={playing()}
-              fallback={
-                <svg viewBox="0 0 12 12" width="12" height="12" fill="currentColor">
-                  <path d="M1 0v12l10-6z" />
-                </svg>
-              }
+              fallback={<Play size={14} fill="currentColor" aria-hidden="true" />}
             >
-              <svg viewBox="0 0 12 12" width="12" height="12" fill="currentColor">
-                <rect x="1" y="0" width="3.5" height="12" />
-                <rect x="7.5" y="0" width="3.5" height="12" />
-              </svg>
+              <Pause size={14} fill="currentColor" aria-hidden="true" />
             </Show>
           </button>
           <Show when={playlist().length > 1}>
             <button class="np-btn" aria-label="下一首" onClick={() => skip(1)}>
-              <svg viewBox="0 0 12 12" width="12" height="12" fill="currentColor">
-                <path d="M0 0v12l9-6z" />
-                <rect x="10" y="0" width="2" height="12" />
-              </svg>
+              <SkipForward size={14} fill="currentColor" aria-hidden="true" />
             </button>
           </Show>
         </Show>
