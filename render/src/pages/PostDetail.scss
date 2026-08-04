@@ -382,6 +382,26 @@
       }
     }
 
+    del {
+      text-decoration: line-through;
+      opacity: 0.75;
+    }
+
+    input[type='checkbox'] {
+      margin-right: 0.45em;
+      vertical-align: middle;
+      accent-color: var(--accent);
+    }
+
+    ul.contains-task-list {
+      list-style: none;
+      padding-left: 0.2em;
+    }
+
+    li.task-list-item {
+      list-style: none;
+    }
+
     pre {
       margin: 1.5em 0;
       padding: 20px 24px;
@@ -420,6 +440,68 @@
       word-break: break-word;
     }
 
+    /* highlight.js tokens（适配 #1e1e2e 代码块底色） */
+    .hljs-comment,
+    .hljs-quote {
+      color: #6c7086;
+      font-style: italic;
+    }
+
+    .hljs-keyword,
+    .hljs-selector-tag,
+    .hljs-addition {
+      color: #cba6f7;
+    }
+
+    .hljs-number,
+    .hljs-string,
+    .hljs-meta .hljs-meta-string,
+    .hljs-literal,
+    .hljs-doctag,
+    .hljs-regexp {
+      color: #a6e3a1;
+    }
+
+    .hljs-title,
+    .hljs-section,
+    .hljs-name,
+    .hljs-selector-id,
+    .hljs-selector-class {
+      color: #89b4fa;
+    }
+
+    .hljs-attribute,
+    .hljs-attr,
+    .hljs-variable,
+    .hljs-template-variable,
+    .hljs-class .hljs-title,
+    .hljs-type {
+      color: #f9e2af;
+    }
+
+    .hljs-symbol,
+    .hljs-bullet,
+    .hljs-link,
+    .hljs-meta,
+    .hljs-selector-attr,
+    .hljs-selector-pseudo,
+    .hljs-built_in,
+    .hljs-title.class_ {
+      color: #fab387;
+    }
+
+    .hljs-deletion {
+      color: #f38ba8;
+    }
+
+    .hljs-emphasis {
+      font-style: italic;
+    }
+
+    .hljs-strong {
+      font-weight: 700;
+    }
+
     hr {
       border: none;
       height: 1px;
@@ -455,6 +537,87 @@
       color: var(--date-color);
       text-align: center;
       margin-top: 8px;
+    }
+
+    .md-github-card {
+      display: block;
+      margin: 1.5em 0;
+      padding: 16px 18px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--code-bg);
+      text-decoration: none;
+      color: inherit;
+      transition: border-color 0.15s, transform 0.15s;
+
+      &:hover {
+        border-color: var(--accent-border);
+        transform: translateY(-1px);
+        text-decoration: none;
+      }
+
+      &--fallback {
+        display: inline-flex;
+        align-items: center;
+        width: auto;
+        padding: 8px 12px;
+        color: var(--accent);
+        font-family: var(--mono);
+        font-size: 14px;
+      }
+    }
+
+    .md-github-card__head {
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+    }
+
+    .md-github-card__avatar {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .md-github-card__meta {
+      min-width: 0;
+    }
+
+    .md-github-card__name {
+      display: block;
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--title-color);
+      line-height: 1.35;
+    }
+
+    .md-github-card__desc {
+      margin: 4px 0 0;
+      font-size: 13px;
+      line-height: 1.5;
+      color: var(--summary-color);
+    }
+
+    .md-github-card__stats {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 12px;
+      font-family: 'Work Sans', var(--sans);
+      font-size: 12px;
+      color: var(--date-color);
+    }
+
+    .md-github-card__lang {
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .md-directive-unknown {
+      font-family: var(--mono);
+      font-size: 0.88em;
+      color: var(--date-color);
     }
 
     @media (max-width: 1024px) {

@@ -46,13 +46,17 @@
           />
         </div>
 
-        <v-textarea
+        <MdEditor
           v-model="form.content"
+          language="zh-CN"
+          :theme="editorTheme"
+          :preview-theme="editorTheme"
+          :code-theme="editorTheme === 'dark' ? 'atom' : 'github'"
+          :toolbars="toolbars"
           placeholder="开始写作..."
-          variant="plain"
-          hide-details
-          auto-grow
-          class="editor-content"
+          class="md-editor-host"
+          @onUploadImg="onUploadImg"
+          @onSave="save"
         />
       </div>
 
@@ -178,7 +182,11 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useTheme } from 'vuetify'
+import { MdEditor, type ToolbarNames } from 'md-editor-v3'
+import 'md-editor-v3/lib/style.css'
 import IconImageField from '../../components/form/IconImageField.vue'
+import { uploadImage } from '../../imageUpload'
 import { api, resolveAssetUrl } from '../../server'
 
 type TaxonomyItem = { id: string; name: string; slug: string }
@@ -186,9 +194,36 @@ type SeriesItem = { id: string; title: string; slug: string }
 
 const route = useRoute()
 const router = useRouter()
+const theme = useTheme()
 
 const id = computed(() => route.params.id as string)
 const isNew = computed(() => id.value === 'new')
+const editorTheme = computed(() => (theme.global.current.value.dark ? 'dark' : 'light'))
+
+const toolbars: ToolbarNames[] = [
+  'bold',
+  'underline',
+  'italic',
+  '-',
+  'title',
+  'strikeThrough',
+  'quote',
+  'unorderedList',
+  'orderedList',
+  'task',
+  '-',
+  'codeRow',
+  'code',
+  'link',
+  'image',
+  'table',
+  '-',
+  'revoke',
+  'next',
+  '=',
+  'preview',
+  'fullscreen',
+]
 
 const loading = ref(false)
 const saving = ref(false)
@@ -238,11 +273,23 @@ function onSlugBlur() {
   if (form.value.slug) slugManual.value = true
 }
 
-function onKeydown(e: KeyboardEvent) {
-  if ((e.metaKey || e.ctrlKey) && e.key === 's') {
-    e.preventDefault()
-    if (!saving.value) save()
+/**
+ * 将编辑器选中的图片上传到图床，并把可访问 URL 回填进 Markdown。
+ * @param files 待上传的文件列表
+ * @param callback 编辑器提供的插入回调，参数为图片 URL 列表
+ */
+async function onUploadImg(
+  files: File[],
+  callback: (urls: { url: string; alt: string; title: string }[]) => void,
+) {
+  const results: { url: string; alt: string; title: string }[] = []
+  for (const file of files) {
+    const item = await uploadImage(file)
+    if (!item) continue
+    const url = resolveAssetUrl(item.url) ?? item.url
+    results.push({ url, alt: file.name, title: file.name })
   }
+  callback(results)
 }
 
 async function loadTaxonomies() {
@@ -257,8 +304,6 @@ async function loadTaxonomies() {
 }
 
 onMounted(async () => {
-  window.addEventListener('keydown', onKeydown)
-
   const taxonomyPromise = loadTaxonomies()
 
   if (!isNew.value) {
@@ -289,11 +334,11 @@ onMounted(async () => {
 })
 
 onUnmounted(() => {
-  window.removeEventListener('keydown', onKeydown)
   clearTimeout(slugTimer)
 })
 
 async function save() {
+  if (saving.value) return
   saving.value = true
   const body = {
     title: form.value.title,
@@ -373,9 +418,15 @@ async function save() {
   font-size: 0.8rem;
 }
 
-.editor-content :deep(textarea) {
-  min-height: 400px;
-  line-height: 1.75;
+.md-editor-host {
+  border-radius: 8px;
+  overflow: hidden;
+  min-height: 520px;
+}
+
+.md-editor-host :deep(.md-editor) {
+  height: min(70vh, 720px);
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.12);
 }
 
 .panel-flush :deep(.v-expansion-panel-text__wrapper) {

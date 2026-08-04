@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Markdown 自定义指令说明 · ktblog</title>
+  <style>
+    :root {
+      --bg: #f7f5f1;
+      --surface: #fffefb;
+      --ink: #1c1b19;
+      --muted: #5c584f;
+      --line: #ddd8ce;
+      --accent: #0b6e4f;
+      --accent-soft: #e4f3ec;
+      --code-bg: #1e1e2e;
+      --code-fg: #cdd6f4;
+      --warn: #8a5a00;
+      --warn-bg: #fff4da;
+      --mono: ui-monospace, "Cascadia Code", Consolas, monospace;
+      --sans: "Segoe UI", "PingFang SC", "Noto Sans SC", sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      color: var(--ink);
+      background:
+        radial-gradient(circle at top left, #eef6f1 0, transparent 40%),
+        linear-gradient(180deg, #fbf9f5, var(--bg));
+      line-height: 1.7;
+    }
+
+    .wrap {
+      max-width: 860px;
+      margin: 0 auto;
+      padding: 48px 24px 80px;
+    }
+
+    header {
+      margin-bottom: 40px;
+      padding-bottom: 24px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    header p.eyebrow {
+      margin: 0 0 8px;
+      font-size: 12px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--accent);
+      font-weight: 700;
+    }
+
+    h1 {
+      margin: 0 0 12px;
+      font-size: 2rem;
+      line-height: 1.25;
+      letter-spacing: -0.02em;
+    }
+
+    header .lead {
+      margin: 0;
+      color: var(--muted);
+      max-width: 40em;
+    }
+
+    nav.toc {
+      margin: 28px 0 0;
+      padding: 16px 18px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+    }
+
+    nav.toc strong {
+      display: block;
+      margin-bottom: 8px;
+      font-size: 13px;
+    }
+
+    nav.toc ol {
+      margin: 0;
+      padding-left: 1.2em;
+    }
+
+    nav.toc a {
+      color: var(--ink);
+      text-decoration: none;
+    }
+
+    nav.toc a:hover { color: var(--accent); }
+
+    h2 {
+      margin: 48px 0 16px;
+      font-size: 1.35rem;
+      padding-top: 8px;
+      border-top: 1px solid var(--line);
+    }
+
+    h3 {
+      margin: 28px 0 10px;
+      font-size: 1.05rem;
+    }
+
+    p, li { color: var(--ink); }
+    p.muted, .muted { color: var(--muted); }
+
+    a { color: var(--accent); }
+
+    code, kbd {
+      font-family: var(--mono);
+      font-size: 0.9em;
+      background: #efece4;
+      padding: 0.1em 0.4em;
+      border-radius: 4px;
+    }
+
+    pre {
+      margin: 14px 0 20px;
+      padding: 16px 18px;
+      background: var(--code-bg);
+      color: var(--code-fg);
+      border-radius: 10px;
+      overflow-x: auto;
+      font-family: var(--mono);
+      font-size: 13px;
+      line-height: 1.6;
+    }
+
+    pre code {
+      background: none;
+      padding: 0;
+      color: inherit;
+      font-size: inherit;
+    }
+
+    .file {
+      display: inline-block;
+      font-family: var(--mono);
+      font-size: 12px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      padding: 2px 8px;
+      border-radius: 999px;
+      margin-bottom: 8px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 18px 20px;
+      margin: 16px 0;
+    }
+
+    .note {
+      background: var(--warn-bg);
+      border: 1px solid #edd9a0;
+      border-radius: 10px;
+      padding: 14px 16px;
+      color: var(--warn);
+      margin: 16px 0;
+    }
+
+    .note strong { color: #6b4500; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 14px 0 22px;
+      font-size: 14px;
+    }
+
+    th, td {
+      border: 1px solid var(--line);
+      padding: 10px 12px;
+      text-align: left;
+      vertical-align: top;
+    }
+
+    th { background: #f0ebe3; }
+
+    .flow {
+      display: grid;
+      gap: 10px;
+      margin: 16px 0 24px;
+    }
+
+    .flow-step {
+      display: grid;
+      grid-template-columns: 36px 1fr;
+      gap: 12px;
+      align-items: start;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 12px 14px;
+    }
+
+    .flow-step .n {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: var(--accent);
+      color: white;
+      display: grid;
+      place-items: center;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .flow-step strong { display: block; }
+    .flow-step span { color: var(--muted); font-size: 14px; }
+
+    .demo-card {
+      display: block;
+      margin: 16px 0;
+      padding: 16px 18px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: #f4f3ec;
+      text-decoration: none;
+      color: inherit;
+      max-width: 420px;
+    }
+
+    .demo-card__head {
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+    }
+
+    .demo-card__avatar {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: #cfc9bb;
+      flex-shrink: 0;
+    }
+
+    .demo-card__name {
+      display: block;
+      font-size: 15px;
+      font-weight: 700;
+    }
+
+    .demo-card__desc {
+      margin: 4px 0 0;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .demo-card__stats {
+      display: flex;
+      gap: 12px;
+      margin-top: 12px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .demo-card__lang { color: var(--accent); font-weight: 600; }
+
+    ol.steps {
+      padding-left: 1.2em;
+    }
+
+    ol.steps > li { margin-bottom: 14px; }
+
+    footer.doc-foot {
+      margin-top: 56px;
+      padding-top: 18px;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <p class="eyebrow">ktblog · server markdown</p>
+      <h1>Markdown 自定义指令说明</h1>
+      <p class="lead">
+        文章正文以 Markdown 原文存库；公开接口在服务端用 unified 管线渲染成 HTML。
+        自定义指令（如 GitHub 卡片）也在服务端产出 HTML，前台只负责样式。
+      </p>
+      <nav class="toc" aria-label="目录">
+        <strong>目录</strong>
+        <ol>
+          <li><a href="#pipeline">整体渲染管线</a></li>
+          <li><a href="#github">GitHub 卡片如何实现</a></li>
+          <li><a href="#syntax">指令语法</a></li>
+          <li><a href="#add">如何添加新的自定义指令</a></li>
+          <li><a href="#files">相关文件一览</a></li>
+        </ol>
+      </nav>
+    </header>
+
+    <section id="pipeline">
+      <h2>1. 整体渲染管线</h2>
+      <p>
+        入口是 <code>renderMarkdown(md)</code>。管理端读写仍是 Markdown 原文；
+        仅 <code>GET /api/posts/:slug</code> 会在返回前把 <code>content</code> 转成 HTML。
+      </p>
+
+      <div class="flow">
+        <div class="flow-step">
+          <div class="n">1</div>
+          <div>
+            <strong>remark-parse + remark-gfm</strong>
+            <span>解析 Markdown / GFM（表格、任务列表等）</span>
+          </div>
+        </div>
+        <div class="flow-step">
+          <div class="n">2</div>
+          <div>
+            <strong>remark-directive</strong>
+            <span>识别 <code>::name{...}</code> 指令节点</span>
+          </div>
+        </div>
+        <div class="flow-step">
+          <div class="n">3</div>
+          <div>
+            <strong>remarkCustomDirectives</strong>
+            <span>按注册表调用 handler，把指令节点替换成 HTML 字符串节点</span>
+          </div>
+        </div>
+        <div class="flow-step">
+          <div class="n">4</div>
+          <div>
+            <strong>remark-rehype → rehype-raw / slug / highlight → stringify</strong>
+            <span>转 Hast、允许内嵌 HTML、标题加 id、代码高亮，最后输出 HTML</span>
+          </div>
+        </div>
+        <div class="flow-step">
+          <div class="n">5</div>
+          <div>
+            <strong>render 前台</strong>
+            <span><code>innerHTML</code> 注入 + <code>PostDetail.scss</code> 样式</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="github">
+      <h2>2. GitHub 卡片如何实现</h2>
+
+      <h3>写作语法</h3>
+      <pre><code>::github{repo="owner/name"}</code></pre>
+      <p class="muted">例如：<code>::github{repo="vuejs/core"}</code></p>
+
+      <h3>处理链路</h3>
+      <ol class="steps">
+        <li>
+          <code>remark-directive</code> 把上述写法解析成
+          <code>leafDirective</code>，<code>name = "github"</code>，
+          <code>attributes.repo = "owner/name"</code>。
+        </li>
+        <li>
+          <code>directiveHandlers.github</code> 调用
+          <code>renderGithubCard(attrs.repo)</code>。
+        </li>
+        <li>
+          <code>renderGithubCard</code>：
+          <ul>
+            <li>校验 <code>owner/name</code> 格式（正则 <code>/^[\w.-]+\/[\w.-]+$/</code>）</li>
+            <li>请求 <code>https://api.github.com/repos/{repo}</code>（超时 5s，UA: <code>ktblog</code>）</li>
+            <li>成功：拼出带头像、描述、语言、star/fork 的 HTML 卡片</li>
+            <li>失败 / 非法：降级为带 <code>md-github-card--fallback</code> 的普通外链</li>
+          </ul>
+        </li>
+        <li>
+          文本一律经 <code>escapeHtml</code> 转义后再嵌入 HTML，避免 XSS。
+        </li>
+        <li>
+          前台用 <code>.md-github-card*</code> 类名排版（见
+          <code>render/src/pages/PostDetail.scss</code>）。
+        </li>
+      </ol>
+
+      <h3>成功时大致结构</h3>
+      <div class="demo-card" aria-hidden="true">
+        <div class="demo-card__head">
+          <div class="demo-card__avatar"></div>
+          <div>
+            <strong class="demo-card__name">owner/name</strong>
+            <p class="demo-card__desc">仓库描述…</p>
+          </div>
+        </div>
+        <div class="demo-card__stats">
+          <span class="demo-card__lang">TypeScript</span>
+          <span>★ 12345</span>
+          <span>⑂ 678</span>
+        </div>
+      </div>
+
+      <pre><code>&lt;a class="md-github-card" href="https://github.com/..." target="_blank" rel="noopener noreferrer"&gt;
+  &lt;div class="md-github-card__head"&gt;
+    &lt;img class="md-github-card__avatar" src="..." alt="" /&gt;
+    &lt;div class="md-github-card__meta"&gt;
+      &lt;strong class="md-github-card__name"&gt;owner/name&lt;/strong&gt;
+      &lt;p class="md-github-card__desc"&gt;...&lt;/p&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
+  &lt;div class="md-github-card__stats"&gt;
+    &lt;span class="md-github-card__lang"&gt;TypeScript&lt;/span&gt;
+    &lt;span class="md-github-card__stat"&gt;★ N&lt;/span&gt;
+    &lt;span class="md-github-card__stat"&gt;⑂ N&lt;/span&gt;
+  &lt;/div&gt;
+&lt;/a&gt;</code></pre>
+
+      <div class="note">
+        <strong>注意：</strong>卡片数据在<strong>服务端请求时</strong>拉取。
+        每次公开详情接口都会打 GitHub API（当前无缓存）；限流或离线时会走 fallback。
+        console 预览用的是 md-editor-v3 内置渲染，自定义指令在编辑器里暂显示为原文。
+      </div>
+    </section>
+
+    <section id="syntax">
+      <h2>3. 指令语法</h2>
+      <p>基于 <a href="https://github.com/remarkjs/remark-directive">remark-directive</a>，当前 handler 对三种节点类型都会处理：</p>
+      <table>
+        <thead>
+          <tr>
+            <th>类型</th>
+            <th>写法示例</th>
+            <th>说明</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>leaf（推荐）</td>
+            <td><code>::github{repo="a/b"}</code></td>
+            <td>独立一行的叶指令；GitHub 卡片用这种</td>
+          </tr>
+          <tr>
+            <td>text</td>
+            <td><code>:name[label]{k="v"}</code></td>
+            <td>行内指令</td>
+          </tr>
+          <tr>
+            <td>container</td>
+            <td><code>:::name{...}</code> … <code>:::</code></td>
+            <td>可包一段内容；当前 handler 未使用 children，需要时可扩展</td>
+          </tr>
+        </tbody>
+      </table>
+      <p>
+        未注册的指令名会降级为：
+        <code>&lt;span class="md-directive-unknown"&gt;::名字&lt;/span&gt;</code>
+      </p>
+    </section>
+
+    <section id="add">
+      <h2>4. 如何添加新的自定义指令</h2>
+      <p>以新增 <code>::youtube{id="xxxx"}</code> 为例。</p>
+
+      <ol class="steps">
+        <li>
+          <strong>实现 handler（产出 HTML 字符串）</strong>
+          <div class="file">server/src/lib/markdown/youtube.ts（新建）</div>
+          <pre><code>import { escapeHtml } from './github-card.js'
+// 或把 escapeHtml 抽到 util.ts 再两边引用
+
+export function renderYoutube(id: string): string {
+  const safe = id.trim()
+  if (!/^[\w-]{6,}$/.test(safe)) {
+    return `&lt;span class="md-directive-unknown"&gt;invalid youtube id&lt;/span&gt;`
+  }
+  return `&lt;div class="md-youtube"&gt;
+  &lt;iframe
+    src="https://www.youtube.com/embed/${escapeHtml(safe)}"
+    title="YouTube"
+    loading="lazy"
+    allowfullscreen
+  &gt;&lt;/iframe&gt;
+&lt;/div&gt;`
+}</code></pre>
+        </li>
+        <li>
+          <strong>注册到指令表</strong>
+          <div class="file">server/src/lib/markdown/directives.ts</div>
+          <pre><code>import { renderYoutube } from './youtube.js'
+
+export const directiveHandlers: Record&lt;string, DirectiveHandler&gt; = {
+  github: (attrs) =&gt; renderGithubCard(attrs.repo ?? ''),
+  youtube: (attrs) =&gt; renderYoutube(attrs.id ?? ''),
+}</code></pre>
+          <p class="muted">
+            <code>DirectiveHandler</code> 签名为
+            <code>(attrs: Record&lt;string, string&gt;) =&gt; Promise&lt;string&gt; | string</code>，
+            可同步也可异步（例如再请求外部 API）。
+          </p>
+        </li>
+        <li>
+          <strong>补前台样式</strong>
+          <div class="file">render/src/pages/PostDetail.scss → .article-body</div>
+          <pre><code>.md-youtube {
+  margin: 1.5em 0;
+  aspect-ratio: 16 / 9;
+  // ...
+}</code></pre>
+        </li>
+        <li>
+          <strong>文章里使用</strong>
+          <pre><code>::youtube{id="dQw4w9WgXcQ"}</code></pre>
+        </li>
+      </ol>
+
+      <div class="card">
+        <strong>约定建议</strong>
+        <ul>
+          <li>类名统一用 <code>md-指令名</code> / BEM，避免污染全局。</li>
+          <li>所有用户可控字符串必须 <code>escapeHtml</code>。</li>
+          <li>外部请求要设超时，失败要有可读的 fallback HTML。</li>
+          <li>不要在 render（Solid）里再解析指令；保持「后端 HTML + 前端样式」。</li>
+        </ul>
+      </div>
+    </section>
+
+    <section id="files">
+      <h2>5. 相关文件一览</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>路径</th>
+            <th>职责</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>server/src/lib/markdown/index.ts</code></td>
+            <td><code>renderMarkdown</code> 管线组装</td>
+          </tr>
+          <tr>
+            <td><code>server/src/lib/markdown/directives.ts</code></td>
+            <td>指令扫描、注册表 <code>directiveHandlers</code></td>
+          </tr>
+          <tr>
+            <td><code>server/src/lib/markdown/github-card.ts</code></td>
+            <td>GitHub 卡片 HTML + <code>escapeHtml</code></td>
+          </tr>
+          <tr>
+            <td><code>server/src/routes/posts.ts</code></td>
+            <td>公开详情接口调用 <code>renderMarkdown</code></td>
+          </tr>
+          <tr>
+            <td><code>render/src/pages/PostDetail.tsx</code></td>
+            <td><code>innerHTML={data.content}</code></td>
+          </tr>
+          <tr>
+            <td><code>render/src/pages/PostDetail.scss</code></td>
+            <td><code>.md-github-card*</code>、<code>.md-directive-unknown</code> 等样式</td>
+          </tr>
+          <tr>
+            <td><code>console/src/pages/posts/[id].vue</code></td>
+            <td>md-editor-v3 编辑 Markdown 原文</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <footer class="doc-foot">
+      文档对应代码路径以仓库当前实现为准。新增指令后无需改 schema：数据库继续存 Markdown 原文。
+    </footer>
+  </div>
+</body>
+</html>

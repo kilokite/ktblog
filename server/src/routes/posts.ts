@@ -2,6 +2,7 @@ import { Hono } from 'hono'
 import { zValidator } from '@hono/zod-validator'
 import { z } from 'zod'
 import { prisma } from '../lib/prisma.js'
+import { renderMarkdown } from '../lib/markdown/index.js'
 import { authMiddleware } from '../middleware/auth.js'
 import { userPublicSelect } from '../lib/select.js'
 
@@ -133,7 +134,12 @@ const posts = new Hono()
       include: { ...publicPostInclude, series: true },
     })
     if (!post) return c.json({ error: 'not_found' }, 404)
-    if (!post.seriesId || !post.series) return c.json({ ...post, series: null })
+
+    const content = await renderMarkdown(post.content)
+
+    if (!post.seriesId || !post.series) {
+      return c.json({ ...post, content, series: null })
+    }
 
     const seriesPosts = await prisma.post.findMany({
       where: { seriesId: post.seriesId, published: true },
@@ -143,6 +149,7 @@ const posts = new Hono()
     const index = seriesPosts.findIndex((item) => item.id === post.id)
     return c.json({
       ...post,
+      content,
       series: {
         ...post.series,
         total: seriesPosts.length,
