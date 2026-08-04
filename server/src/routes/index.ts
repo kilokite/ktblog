@@ -11,6 +11,7 @@ import friendLinks from './friend-links.js'
 import images from './images.js'
 import admin from './admin.js'
 import series from './series.js'
+import comments from './comments.js'
 
 let num = 0
 
@@ -25,6 +26,7 @@ const api = new Hono()
   })
   .route('/auth', auth)
   .route('/posts', posts)
+  .route('/comments', comments)
   .route('/categories', categories)
   .route('/tags', tags)
   .route('/series', series)

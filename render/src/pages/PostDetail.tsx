@@ -7,6 +7,7 @@ import { fmtDate } from '../lib/utils'
 import Loading from '../components/Loading'
 import Sidebar from '../components/sidebar/Sidebar'
 import PostAsideCard from '../components/sidebar/PostAsideCard'
+import CommentSection from '../components/CommentSection'
 import './PostDetail.scss'
 
 export default function PostDetail() {
@@ -112,6 +113,7 @@ export default function PostDetail() {
                       </nav>
                     )}
                   </Show>
+                  <CommentSection postId={data.id} />
                 </>
               )
             }}

@@ -7,6 +7,7 @@ const route = useRoute();
 const menus = [
 	{ title: "首页", icon: "mdi-home", to: "/" },
 	{ title: "文章管理", icon: "mdi-post-outline", to: "/posts" },
+	{ title: "评论管理", icon: "mdi-comment-multiple-outline", to: "/comments" },
 	{ title: "分类、标签与系列", icon: "mdi-tag-outline", to: "/taxonomy" },
 	{ title: "友链管理", icon: "mdi-link-variant", to: "/friends" },
 	{ title: "图床", icon: "mdi-image-multiple-outline", to: "/images" },

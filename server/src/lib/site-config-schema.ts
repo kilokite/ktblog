@@ -181,6 +181,10 @@ const DEFAULT_MESSAGES = {
   postNotFound: 'Post not found.',
 }
 
+const DEFAULT_COMMENTS = {
+  moderation: 'instant' as const,
+}
+
 const DEFAULT_RENDER_UI = {
   hero: DEFAULT_HERO,
   nav: {
@@ -258,6 +262,9 @@ export const siteConfigSchema = z.object({
   description: z.string().default('想吃人想吃人想吃人想吃人想吃'),
   footerText: z.string().default(''),
   customHtml: z.string().default(''),
+  comments: z.object({
+    moderation: z.enum(['instant', 'review']).default('instant'),
+  }).default(DEFAULT_COMMENTS),
   renderUi: renderUiSchema,
 })
 
