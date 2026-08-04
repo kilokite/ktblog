@@ -29,6 +29,7 @@ export default function PostAsideCard(props: { postId: string; body?: HTMLElemen
   const [progress, setProgress] = createSignal(0)
   const [likes, setLikes] = createSignal<LikeState>()
   const [pending, setPending] = createSignal(false)
+  let tocEl: HTMLElement | undefined
 
   /** 依据当前滚动位置刷新阅读百分比和目录高亮 */
   function update() {
@@ -50,7 +51,23 @@ export default function PostAsideCard(props: { postId: string; body?: HTMLElemen
     setActiveId(current)
   }
 
-  // 正文渲染后提取标题生成目录；无 id 的标题补全 id 以支持锚点跳转
+  // 目录超高时列表随阅读进度滚动，保持当前项居中（无滚动条，纯自动跟随）
+  createEffect(() => {
+    const id = activeId()
+    if (!id || !tocEl || tocEl.scrollHeight <= tocEl.clientHeight) return
+    const link = tocEl.querySelector<HTMLElement>(`a[href="#${CSS.escape(id)}"]`)
+    if (!link) return
+    // 用矩形坐标计算条目在列表内的位置；offsetTop 会受 sticky 祖先影响不可靠
+    const linkTop =
+      link.getBoundingClientRect().top - tocEl.getBoundingClientRect().top + tocEl.scrollTop
+    tocEl.scrollTo({
+      top: linkTop - tocEl.clientHeight / 2 + link.offsetHeight / 2,
+      behavior: 'smooth',
+    })
+  })
+
+  // 正文渲染后提取标题生成目录；无 id 的标题补全 id 以支持锚点跳转。
+  // depth 是相对层级：按文中实际出现的标题级别排名（如只有 h2/h3 则 h2 为 1 级）
   createEffect(() => {
     const body = props.body
     if (!body) {
@@ -58,10 +75,15 @@ export default function PostAsideCard(props: { postId: string; body?: HTMLElemen
       return
     }
     const headings = Array.from(body.querySelectorAll<HTMLElement>('h1, h2, h3'))
+    const levels = [...new Set(headings.map((el) => Number(el.tagName[1])))].sort()
     setToc(
       headings.map((el, i) => {
         if (!el.id) el.id = `toc-${i}`
-        return { id: el.id, text: el.textContent ?? '', depth: Number(el.tagName[1]) }
+        return {
+          id: el.id,
+          text: el.textContent ?? '',
+          depth: levels.indexOf(Number(el.tagName[1])) + 1,
+        }
       }),
     )
     update()
@@ -124,7 +146,7 @@ export default function PostAsideCard(props: { postId: string; body?: HTMLElemen
   return (
     <div class="post-aside-card">
       <Show when={toc().length > 0}>
-        <nav class="pa-toc" aria-label="文章目录">
+        <nav class="pa-toc" aria-label="文章目录" ref={tocEl}>
           <For each={toc()}>
             {(item) => (
               <a

@@ -24,27 +24,25 @@ function ListSkeleton() {
 
 function DetailSkeleton() {
   return (
-    <section class="detail-grid">
-      <div class="sk-detail">
-        <div class="sk-detail-header">
-          <div class="sk-detail-meta">
-            <div class="sk sk-detail-meta-item" />
-            <div class="sk sk-detail-meta-item" />
-            <div class="sk sk-detail-meta-item" />
-          </div>
-          <div class="sk sk-detail-title" />
+    <div class="sk-detail">
+      <div class="sk-detail-header">
+        <div class="sk-detail-meta">
+          <div class="sk sk-detail-meta-item" />
+          <div class="sk sk-detail-meta-item" />
+          <div class="sk sk-detail-meta-item" />
         </div>
-        <div class="sk sk-detail-cover" />
-        <div class="sk-detail-body">
-          <div class="sk sk-detail-line" />
-          <div class="sk sk-detail-line" />
-          <div class="sk sk-detail-line" />
-          <div class="sk sk-detail-line" />
-          <div class="sk sk-detail-line" />
-          <div class="sk sk-detail-line" />
-        </div>
+        <div class="sk sk-detail-title" />
       </div>
-    </section>
+      <div class="sk sk-detail-cover" />
+      <div class="sk-detail-body">
+        <div class="sk sk-detail-line" />
+        <div class="sk sk-detail-line" />
+        <div class="sk sk-detail-line" />
+        <div class="sk sk-detail-line" />
+        <div class="sk sk-detail-line" />
+        <div class="sk sk-detail-line" />
+      </div>
+    </div>
   )
 }
 

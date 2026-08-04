@@ -1,7 +1,8 @@
-import { createResource, createSignal, For, Show, Suspense } from 'solid-js'
+import { createEffect, createResource, createSignal, For, Show, Suspense } from 'solid-js'
 import { A, useParams } from '@solidjs/router'
 import { BookMarked, CalendarDays, ChevronLeft, ChevronRight } from 'lucide-solid'
 import { useApi } from '../lib/api'
+import { enhanceCodeBlocks } from '../lib/code-copy'
 import { fmtDate } from '../lib/utils'
 import Loading from '../components/Loading'
 import Sidebar from '../components/sidebar/Sidebar'
@@ -21,6 +22,12 @@ export default function PostDetail() {
       return res.json()
     },
   )
+
+  // 正文挂载后为代码块注入复制按钮（仅客户端，切换文章时对新正文重跑）
+  createEffect(() => {
+    const el = bodyEl()
+    if (el) enhanceCodeBlocks(el)
+  })
 
   return (
     <section class="detail-grid">

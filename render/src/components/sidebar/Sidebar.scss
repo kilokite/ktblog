@@ -3,6 +3,20 @@
   flex-direction: column;
   gap: 14px;
 
+  // 桌面端整体吸顶：偏移量 = 导航栏 54px + 16px 余量
+  @media (min-width: 1025px) {
+    position: sticky;
+    top: 70px;
+    align-self: start;
+    max-height: calc(100vh - 86px);
+    overflow-y: auto;
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
+  }
+
   @media (max-width: 1024px) {
     flex-direction: row;
     flex-wrap: wrap;
