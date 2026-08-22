@@ -6,6 +6,7 @@ import {
   Show,
   Suspense,
   type JSX,
+  type Resource,
 } from 'solid-js'
 import { MoveRight, Reply, X } from 'lucide-solid'
 import { useApi } from '../lib/api'
@@ -72,6 +73,82 @@ function avatarHue(name: string) {
   return [...name].reduce((sum, char) => sum + char.charCodeAt(0), 0) % 360
 }
 
+/** 评论条数；必须在局部 Suspense 内挂载，避免 comments() 挂起文章页。 */
+function CommentCount(props: { comments: Resource<CommentItem[]> }) {
+  return <span>{props.comments()?.length ?? 0} 条</span>
+}
+
+/** 评论列表；必须在局部 Suspense 内挂载，避免 comments() 挂起文章页。 */
+function CommentList(props: {
+  comments: Resource<CommentItem[]>
+  onReply: (comment: CommentItem) => void
+}) {
+  const threads = createMemo(() => createThreads(props.comments() ?? []))
+
+  const commentBody = (comment: CommentItem, isReply = false): JSX.Element => (
+    <article classList={{ comment: true, 'comment--reply': isReply }}>
+      <div
+        class="comment-avatar"
+        style={{ '--avatar-hue': avatarHue(comment.name) }}
+        aria-hidden="true"
+      >
+        {comment.name.charAt(0).toUpperCase()}
+      </div>
+      <div class="comment-main">
+        <header class="comment-meta">
+          <Show
+            when={comment.website}
+            fallback={<strong>{comment.name}</strong>}
+          >
+            {(url) => (
+              <a href={url()} target="_blank" rel="nofollow noopener noreferrer">
+                {comment.name}
+              </a>
+            )}
+          </Show>
+          <Show when={isReply && comment.parent}>
+            {(parent) => (
+              <>
+                <MoveRight size={13} aria-label="回复" />
+                <span>{parent().name}</span>
+              </>
+            )}
+          </Show>
+          <time datetime={comment.createdAt}>
+            {new Date(comment.createdAt).toLocaleString('zh-CN')}
+          </time>
+        </header>
+        <p class="comment-content">{comment.content}</p>
+        <button class="comment-reply-button" type="button" onClick={() => props.onReply(comment)}>
+          <Reply size={13} aria-hidden="true" />
+          回复
+        </button>
+      </div>
+    </article>
+  )
+
+  return (
+    <Show when={threads().length} fallback={<p class="comment-empty">还没有评论，来坐沙发吧。</p>}>
+      <div class="comment-list">
+        <For each={threads()}>
+          {(thread) => (
+            <div class="comment-thread">
+              {commentBody(thread.root)}
+              <Show when={thread.replies.length}>
+                <div class="comment-replies">
+                  <For each={thread.replies}>
+                    {(comment) => commentBody(comment, true)}
+                  </For>
+                </div>
+              </Show>
+            </div>
+          )}
+        </For>
+      </div>
+    </Show>
+  )
+}
+
 export default function CommentSection(props: { postId: string }) {
   const api = useApi()
   const profile = loadProfile()
@@ -93,7 +170,6 @@ export default function CommentSection(props: { postId: string }) {
       return (await res.json()).comments as CommentItem[]
     },
   )
-  const threads = createMemo(() => createThreads(comments() ?? []))
 
   function beginReply(comment: CommentItem) {
     setReplyTo(comment)
@@ -144,54 +220,12 @@ export default function CommentSection(props: { postId: string }) {
     setSubmitting(false)
   }
 
-  const commentBody = (comment: CommentItem, isReply = false): JSX.Element => (
-    <article classList={{ comment: true, 'comment--reply': isReply }}>
-      <div
-        class="comment-avatar"
-        style={{ '--avatar-hue': avatarHue(comment.name) }}
-        aria-hidden="true"
-      >
-        {comment.name.charAt(0).toUpperCase()}
-      </div>
-      <div class="comment-main">
-        <header class="comment-meta">
-          <Show
-            when={comment.website}
-            fallback={<strong>{comment.name}</strong>}
-          >
-            {(url) => (
-              <a href={url()} target="_blank" rel="nofollow noopener noreferrer">
-                {comment.name}
-              </a>
-            )}
-          </Show>
-          <Show when={isReply && comment.parent}>
-            {(parent) => (
-              <>
-                <MoveRight size={13} aria-label="回复" />
-                <span>{parent().name}</span>
-              </>
-            )}
-          </Show>
-          <time datetime={comment.createdAt}>
-            {new Date(comment.createdAt).toLocaleString('zh-CN')}
-          </time>
-        </header>
-        <p class="comment-content">{comment.content}</p>
-        <button class="comment-reply-button" type="button" onClick={() => beginReply(comment)}>
-          <Reply size={13} aria-hidden="true" />
-          回复
-        </button>
-      </div>
-    </article>
-  )
-
   return (
     <section class="comment-section" aria-labelledby="comment-title">
       <div class="comment-heading">
         <h2 id="comment-title">评论</h2>
         <Suspense>
-          <span>{comments()?.length ?? 0} 条</span>
+          <CommentCount comments={comments} />
         </Suspense>
       </div>
 
@@ -259,24 +293,7 @@ export default function CommentSection(props: { postId: string }) {
       </form>
 
       <Suspense fallback={<p class="comment-empty">正在加载评论…</p>}>
-        <Show when={threads().length} fallback={<p class="comment-empty">还没有评论，来坐沙发吧。</p>}>
-          <div class="comment-list">
-            <For each={threads()}>
-              {(thread) => (
-                <div class="comment-thread">
-                  {commentBody(thread.root)}
-                  <Show when={thread.replies.length}>
-                    <div class="comment-replies">
-                      <For each={thread.replies}>
-                        {(comment) => commentBody(comment, true)}
-                      </For>
-                    </div>
-                  </Show>
-                </div>
-              )}
-            </For>
-          </div>
-        </Show>
+        <CommentList comments={comments} onReply={beginReply} />
       </Suspense>
     </section>
   )
