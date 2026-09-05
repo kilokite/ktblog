@@ -2,15 +2,39 @@ import { Hono } from 'hono'
 import { zValidator } from '@hono/zod-validator'
 import { z } from 'zod'
 import { CommentStatus } from '../../generated/prisma/enums.js'
+import { gravatarHash } from '../lib/gravatar.js'
 import { prisma } from '../lib/prisma.js'
 import { getSiteConfig } from '../lib/site-config.js'
 import { authMiddleware } from '../middleware/auth.js'
+
+/**
+ * 补全网站协议：没有 scheme 时加上 https://。
+ * @param raw 用户填写的网站
+ * @returns 带协议的地址；空输入仍为空串
+ */
+function ensureWebsiteHref(raw: string) {
+  const value = raw.trim()
+  if (!value) return ''
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(value)) return value
+  return `https://${value}`
+}
+
+const optionalWebsite = z
+  .string()
+  .trim()
+  .max(512)
+  .optional()
+  .transform((value) => {
+    if (!value) return undefined
+    return ensureWebsiteHref(value)
+  })
+  .pipe(z.string().url().max(512).optional())
 
 const createCommentSchema = z.object({
   postId: z.string().min(1).max(25),
   name: z.string().trim().min(1).max(64),
   email: z.string().trim().email().max(128).optional(),
-  website: z.string().trim().url().max(512).optional(),
+  website: optionalWebsite,
   content: z.string().trim().min(1).max(5000),
   parentId: z.string().min(1).max(25).optional(),
 })
@@ -22,6 +46,7 @@ const statusSchema = z.object({
 const publicCommentSelect = {
   id: true,
   name: true,
+  email: true,
   website: true,
   content: true,
   status: true,
@@ -30,6 +55,16 @@ const publicCommentSelect = {
   parent: { select: { id: true, name: true } },
   createdAt: true,
 } as const
+
+/**
+ * 去掉邮箱明文，只保留 Gravatar 哈希。
+ * @param comment 含 email 的评论行
+ * @returns 公开评论字段，email 替换为 emailHash
+ */
+function toPublicComment<T extends { email: string | null }>(comment: T) {
+  const { email, ...rest } = comment
+  return { ...rest, emailHash: gravatarHash(email) }
+}
 
 /** 收集指定评论及其所有层级的回复 ID，用于可靠地级联删除整棵评论树。 */
 async function collectCommentTreeIds(rootId: string) {
@@ -84,7 +119,7 @@ const comments = new Hono()
         select: publicCommentSelect,
         orderBy: { createdAt: 'asc' },
       })
-      return c.json({ comments: items })
+      return c.json({ comments: items.map(toPublicComment) })
     },
   )
   .post('/', zValidator('json', createCommentSchema), async (c) => {
@@ -118,7 +153,7 @@ const comments = new Hono()
       },
       select: publicCommentSelect,
     })
-    return c.json(comment, 201)
+    return c.json(toPublicComment(comment), 201)
   })
   .put(
     '/:id/status',

@@ -32,3 +32,31 @@ export function fmtDate(raw: string) {
   const day = String(d.getDate()).padStart(2, '0')
   return `${y} / ${m} / ${day}`
 }
+
+/**
+ * 评论时间：同年显示月日与时刻，跨年补上年份。
+ * @param raw ISO 时间
+ * @returns 如 `08/22 21:04` 或 `2025/08/22`
+ */
+export function fmtCommentTime(raw: string) {
+  const d = new Date(raw)
+  const m = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  if (d.getFullYear() !== new Date().getFullYear()) {
+    return `${d.getFullYear()}/${m}/${day}`
+  }
+  const hm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+  return `${m}/${day} ${hm}`
+}
+
+/**
+ * 补全网站协议：没有 scheme 时加上 https://。
+ * @param raw 用户填写的网站
+ * @returns 带协议的地址；空输入仍为空串
+ */
+export function ensureWebsiteHref(raw: string) {
+  const value = raw.trim()
+  if (!value) return ''
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(value)) return value
+  return `https://${value}`
+}

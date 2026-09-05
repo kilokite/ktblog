@@ -1,20 +1,25 @@
 import {
+  createEffect,
   createMemo,
   createResource,
   createSignal,
   For,
+  onCleanup,
   Show,
   Suspense,
-  type JSX,
   type Resource,
 } from 'solid-js'
-import { MoveRight, Reply, X } from 'lucide-solid'
+import { MessageSquare, Send, X } from 'lucide-solid'
 import { useApi } from '../lib/api'
+import { gravatarUrl, hashEmailForGravatar } from '../lib/gravatar'
+import { ensureWebsiteHref, fmtCommentTime } from '../lib/utils'
+import './Loading.scss'
 import './CommentSection.scss'
 
 type CommentItem = {
   id: string
   name: string
+  emailHash: string | null
   website: string | null
   content: string
   status: 'PENDING' | 'APPROVED'
@@ -30,6 +35,26 @@ type CommentThread = {
 }
 
 const PROFILE_STORAGE_KEY = 'ktblog-comment-profile'
+
+type FieldKey = 'content' | 'name' | 'email' | 'website'
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+/** 判断可选邮箱是否可提交。 */
+function isValidEmail(value: string) {
+  return EMAIL_RE.test(value)
+}
+
+/** 判断可选网站在补全协议后是否可提交。 */
+function isValidWebsite(value: string) {
+  try {
+    const href = ensureWebsiteHref(value)
+    const url = new URL(href)
+    return url.protocol === 'http:' || url.protocol === 'https:'
+  } catch {
+    return false
+  }
+}
 
 function loadProfile() {
   if (typeof window === 'undefined') return { name: '', email: '', website: '' }
@@ -69,13 +94,96 @@ function createThreads(comments: CommentItem[]): CommentThread[] {
   }))
 }
 
-function avatarHue(name: string) {
-  return [...name].reduce((sum, char) => sum + char.charCodeAt(0), 0) % 360
+function CommentAvatar(props: { hash: string | null; size?: number }) {
+  const [failed, setFailed] = createSignal(false)
+  const size = () => props.size ?? 48
+  const src = () => {
+    if (failed()) return '/avatar.png'
+    return gravatarUrl(props.hash, size()) ?? '/avatar.png'
+  }
+
+  createEffect(() => {
+    props.hash
+    setFailed(false)
+  })
+
+  return (
+    <div
+      class="comment-avatar"
+      style={{ width: `${size()}px`, height: `${size()}px` }}
+      aria-hidden="true"
+    >
+      <img
+        src={src()}
+        alt=""
+        width={size()}
+        height={size()}
+        loading="lazy"
+        referrerpolicy="no-referrer"
+        onError={() => {
+          if (!failed()) setFailed(true)
+        }}
+      />
+    </div>
+  )
 }
 
-/** 评论条数；必须在局部 Suspense 内挂载，避免 comments() 挂起文章页。 */
-function CommentCount(props: { comments: Resource<CommentItem[]> }) {
-  return <span>{props.comments()?.length ?? 0} 条</span>
+function CommentName(props: { comment: CommentItem }) {
+  return (
+    <Show
+      when={props.comment.website}
+      fallback={<b>{props.comment.name}</b>}
+    >
+      {(url) => (
+        <a href={url()} target="_blank" rel="nofollow noopener noreferrer">
+          {props.comment.name}
+        </a>
+      )}
+    </Show>
+  )
+}
+
+function CommentRow(props: {
+  comment: CommentItem
+  reply?: boolean
+  rootId?: string
+  onReply: (comment: CommentItem) => void
+}) {
+  const replyToOther = () =>
+    Boolean(
+      props.reply &&
+        props.comment.parent &&
+        props.rootId &&
+        props.comment.parent.id !== props.rootId,
+    )
+
+  return (
+    <article classList={{ 'comment-row': true, 'comment-row--reply': props.reply }}>
+      <CommentAvatar hash={props.comment.emailHash} size={props.reply ? 40 : 48} />
+      <div class="comment-body">
+        <div class="comment-line">
+          <span class="comment-who">
+            <CommentName comment={props.comment} />
+            <Show when={replyToOther()}>
+              <span class="comment-arrow" aria-hidden="true" />
+              <span class="comment-target">{props.comment.parent!.name}</span>
+            </Show>
+          </span>
+          <time datetime={props.comment.createdAt}>
+            {fmtCommentTime(props.comment.createdAt)}
+          </time>
+          <button
+            class="comment-reply"
+            type="button"
+            onClick={() => props.onReply(props.comment)}
+          >
+            回复
+          </button>
+        </div>
+        <p>{props.comment.content}</p>
+      </div>
+    </article>
+  )
 }
 
 /** 评论列表；必须在局部 Suspense 内挂载，避免 comments() 挂起文章页。 */
@@ -85,59 +193,24 @@ function CommentList(props: {
 }) {
   const threads = createMemo(() => createThreads(props.comments() ?? []))
 
-  const commentBody = (comment: CommentItem, isReply = false): JSX.Element => (
-    <article classList={{ comment: true, 'comment--reply': isReply }}>
-      <div
-        class="comment-avatar"
-        style={{ '--avatar-hue': avatarHue(comment.name) }}
-        aria-hidden="true"
-      >
-        {comment.name.charAt(0).toUpperCase()}
-      </div>
-      <div class="comment-main">
-        <header class="comment-meta">
-          <Show
-            when={comment.website}
-            fallback={<strong>{comment.name}</strong>}
-          >
-            {(url) => (
-              <a href={url()} target="_blank" rel="nofollow noopener noreferrer">
-                {comment.name}
-              </a>
-            )}
-          </Show>
-          <Show when={isReply && comment.parent}>
-            {(parent) => (
-              <>
-                <MoveRight size={13} aria-label="回复" />
-                <span>{parent().name}</span>
-              </>
-            )}
-          </Show>
-          <time datetime={comment.createdAt}>
-            {new Date(comment.createdAt).toLocaleString('zh-CN')}
-          </time>
-        </header>
-        <p class="comment-content">{comment.content}</p>
-        <button class="comment-reply-button" type="button" onClick={() => props.onReply(comment)}>
-          <Reply size={13} aria-hidden="true" />
-          回复
-        </button>
-      </div>
-    </article>
-  )
-
   return (
-    <Show when={threads().length} fallback={<p class="comment-empty">还没有评论，来坐沙发吧。</p>}>
+    <Show when={threads().length} fallback={<p class="comment-empty">暂无评论</p>}>
       <div class="comment-list">
         <For each={threads()}>
           {(thread) => (
             <div class="comment-thread">
-              {commentBody(thread.root)}
+              <CommentRow comment={thread.root} onReply={props.onReply} />
               <Show when={thread.replies.length}>
                 <div class="comment-replies">
                   <For each={thread.replies}>
-                    {(comment) => commentBody(comment, true)}
+                    {(comment) => (
+                      <CommentRow
+                        comment={comment}
+                        reply
+                        rootId={thread.root.id}
+                        onReply={props.onReply}
+                      />
+                    )}
                   </For>
                 </div>
               </Show>
@@ -149,6 +222,24 @@ function CommentList(props: {
   )
 }
 
+function CommentSkeleton() {
+  return (
+    <div class="comment-skeleton" aria-hidden="true">
+      <For each={[0, 1, 2]}>
+        {() => (
+          <div class="comment-sk-row">
+            <div class="sk comment-sk-avatar" />
+            <div class="comment-sk-body">
+              <div class="sk comment-sk-meta" />
+              <div class="sk comment-sk-text" />
+            </div>
+          </div>
+        )}
+      </For>
+    </div>
+  )
+}
+
 export default function CommentSection(props: { postId: string }) {
   const api = useApi()
   const profile = loadProfile()
@@ -157,10 +248,61 @@ export default function CommentSection(props: { postId: string }) {
   const [website, setWebsite] = createSignal(profile.website)
   const [content, setContent] = createSignal('')
   const [replyTo, setReplyTo] = createSignal<CommentItem | null>(null)
+  const [confirming, setConfirming] = createSignal(false)
   const [submitting, setSubmitting] = createSignal(false)
   const [message, setMessage] = createSignal('')
+  const [invalid, setInvalid] = createSignal<Partial<Record<FieldKey, boolean>>>({})
+  const [previewHash, setPreviewHash] = createSignal<string | null>(null)
+  const [previewShown, setPreviewShown] = createSignal(false)
   let formEl: HTMLFormElement | undefined
   let textareaEl: HTMLTextAreaElement | undefined
+  let nameEl: HTMLInputElement | undefined
+
+  function clearInvalid(field: FieldKey) {
+    setInvalid((current) => {
+      if (!current[field]) return current
+      const next = { ...current }
+      delete next[field]
+      return next
+    })
+  }
+
+  createEffect(() => {
+    const value = email().trim()
+    if (!isValidEmail(value)) {
+      setPreviewHash(null)
+      setPreviewShown(false)
+      return
+    }
+    let stale = false
+    hashEmailForGravatar(value).then((hash) => {
+      if (!stale) setPreviewHash(hash)
+    })
+    onCleanup(() => {
+      stale = true
+    })
+  })
+
+  createEffect(() => {
+    const hash = previewHash()
+    const src = gravatarUrl(hash, 37)
+    if (!src) {
+      setPreviewShown(false)
+      return
+    }
+    let stale = false
+    const image = new Image()
+    image.onload = () => {
+      if (!stale) setPreviewShown(true)
+    }
+    image.onerror = () => {
+      if (!stale) setPreviewShown(false)
+    }
+    image.src = src
+    onCleanup(() => {
+      stale = true
+    })
+  })
 
   const [comments, { refetch }] = createResource(
     () => props.postId,
@@ -178,14 +320,53 @@ export default function CommentSection(props: { postId: string }) {
     textareaEl?.focus({ preventScroll: true })
   }
 
-  async function submit(event: SubmitEvent) {
+  /**
+   * 校验当前步骤的字段；失败时给对应输入框加上红色边框。
+   * @returns 是否全部通过
+   */
+  function validate(): boolean {
+    if (!confirming()) {
+      const empty = !content().trim()
+      setInvalid(empty ? { content: true } : {})
+      return !empty
+    }
+
+    const next: Partial<Record<FieldKey, boolean>> = {}
+    if (!content().trim()) next.content = true
+    if (!name().trim()) next.name = true
+    const trimmedEmail = email().trim()
+    if (trimmedEmail && !isValidEmail(trimmedEmail)) next.email = true
+    const trimmedWebsite = website().trim()
+    if (trimmedWebsite && !isValidWebsite(trimmedWebsite)) next.website = true
+    setInvalid(next)
+    return Object.keys(next).length === 0
+  }
+
+  /**
+   * 两步发送：第一次只展开身份栏，第二次才发表评论。
+   * @param event 表单提交事件
+   */
+  function onSubmit(event: SubmitEvent) {
     event.preventDefault()
     if (submitting()) return
+    if (!validate()) return
+    if (!confirming()) {
+      setMessage('')
+      setConfirming(true)
+      requestAnimationFrame(() => nameEl?.focus())
+      return
+    }
+    void publish()
+  }
+
+  /** 把当前表单发表为评论，成功后收起身份栏并复原发送按钮。 */
+  async function publish() {
     setSubmitting(true)
     setMessage('')
 
     const trimmedEmail = email().trim()
-    const trimmedWebsite = website().trim()
+    const href = ensureWebsiteHref(website())
+    if (href) setWebsite(href)
     const parent = replyTo()
     const res = await api.comments.$post({
       json: {
@@ -193,7 +374,7 @@ export default function CommentSection(props: { postId: string }) {
         name: name().trim(),
         content: content().trim(),
         ...(trimmedEmail && { email: trimmedEmail }),
-        ...(trimmedWebsite && { website: trimmedWebsite }),
+        ...(href && { website: href }),
         ...(parent && { parentId: parent.id }),
       },
     })
@@ -203,96 +384,141 @@ export default function CommentSection(props: { postId: string }) {
       if (typeof window !== 'undefined') {
         localStorage.setItem(
           PROFILE_STORAGE_KEY,
-          JSON.stringify({ name: name(), email: email(), website: website() }),
+          JSON.stringify({ name: name(), email: email(), website: href || website() }),
         )
       }
       setContent('')
       setReplyTo(null)
+      setConfirming(false)
+      setInvalid({})
       if (created.status === 'APPROVED') {
         await refetch()
-        setMessage('评论已发布')
+        setMessage('')
       } else {
-        setMessage('评论已提交，审核通过后显示')
+        setMessage('已提交，审核通过后显示')
       }
-    } else {
-      setMessage('提交失败，请检查填写内容后重试')
     }
     setSubmitting(false)
   }
 
   return (
     <section class="comment-section" aria-labelledby="comment-title">
-      <div class="comment-heading">
+      <header class="comment-heading">
+        <MessageSquare size={24} aria-hidden="true" />
         <h2 id="comment-title">评论</h2>
-        <Suspense>
-          <CommentCount comments={comments} />
-        </Suspense>
-      </div>
+      </header>
 
-      <form class="comment-composer" ref={formEl} onSubmit={submit}>
+      <form
+        class="comment-form"
+        classList={{ 'is-confirming': confirming() }}
+        ref={formEl}
+        novalidate
+        onSubmit={onSubmit}
+      >
         <Show when={replyTo()}>
           {(parent) => (
-            <div class="composer-reply">
-              <Reply size={13} aria-hidden="true" />
-              <span>
-                回复 <strong>{parent().name}</strong>
-              </span>
-              <button
-                type="button"
-                aria-label="取消回复"
-                onClick={() => setReplyTo(null)}
-              >
+            <p class="comment-replying">
+              回复 <b>{parent().name}</b>
+              <button type="button" onClick={() => setReplyTo(null)} aria-label="取消回复">
                 <X size={14} aria-hidden="true" />
               </button>
-            </div>
+            </p>
           )}
         </Show>
         <textarea
           ref={textareaEl}
-          required
+          classList={{ 'is-invalid': invalid().content }}
           maxlength={5000}
           rows={3}
-          placeholder={replyTo() ? `回复 ${replyTo()!.name}…` : '说点什么…'}
+          placeholder={replyTo() ? `回复 ${replyTo()!.name}` : '你所热爱的，就是你的生活'}
           value={content()}
-          onInput={(event) => setContent(event.currentTarget.value)}
+          onInput={(event) => {
+            setContent(event.currentTarget.value)
+            clearInvalid('content')
+          }}
         />
-        <div class="composer-footer">
-          <div class="composer-fields">
+        <div class="comment-form-bar">
+          <button
+            class="comment-submit"
+            type="submit"
+            disabled={submitting()}
+            aria-label={confirming() ? '确认发送' : '发送'}
+          >
+            <span class="comment-submit-icon">
+              <Send size={19} aria-hidden="true" />
+            </span>
+            <span class="comment-submit-labels">
+              <span class="comment-submit-track">
+                <span>发送</span>
+                <span>就这样</span>
+              </span>
+            </span>
+          </button>
+          <div
+            class="comment-fields"
+            classList={{ 'is-preview': previewShown() }}
+            aria-hidden={!confirming()}
+          >
             <input
-              required
+              ref={nameEl}
+              classList={{ 'is-invalid': invalid().name }}
               maxlength={64}
-              placeholder="昵称"
+              placeholder="你的名字"
+              aria-label="你的名字"
               autocomplete="nickname"
+              tabindex={confirming() ? 0 : -1}
               value={name()}
-              onInput={(event) => setName(event.currentTarget.value)}
+              onInput={(event) => {
+                setName(event.currentTarget.value)
+                clearInvalid('name')
+              }}
             />
+            <div class="comment-field-slot" aria-hidden="true">
+              <div class="comment-field-preview">
+                <Show when={previewHash() && gravatarUrl(previewHash(), 37)}>
+                  {(url) => (
+                    <img src={url()} alt="" width={37} height={37} />
+                  )}
+                </Show>
+              </div>
+            </div>
             <input
+              classList={{ 'is-invalid': invalid().email }}
               type="email"
               maxlength={128}
-              placeholder="邮箱（可选）"
+              placeholder="邮箱"
+              aria-label="邮箱"
               autocomplete="email"
+              tabindex={confirming() ? 0 : -1}
               value={email()}
-              onInput={(event) => setEmail(event.currentTarget.value)}
+              onInput={(event) => {
+                setEmail(event.currentTarget.value)
+                clearInvalid('email')
+              }}
             />
             <input
-              type="url"
+              classList={{ 'is-invalid': invalid().website }}
+              type="text"
+              inputmode="url"
               maxlength={512}
-              placeholder="网站（可选）"
+              placeholder="网站"
+              aria-label="网站"
               autocomplete="url"
+              tabindex={confirming() ? 0 : -1}
               value={website()}
-              onInput={(event) => setWebsite(event.currentTarget.value)}
+              onInput={(event) => {
+                setWebsite(event.currentTarget.value)
+                clearInvalid('website')
+              }}
             />
           </div>
-          <button type="submit" disabled={submitting()}>
-            {submitting() ? '发送中…' : '发送'}
-          </button>
         </div>
         <Show when={message()}>
-          <p class="composer-message" role="status">{message()}</p>
+          <p class="comment-form-msg" role="status">{message()}</p>
         </Show>
       </form>
 
-      <Suspense fallback={<p class="comment-empty">正在加载评论…</p>}>
+      <Suspense fallback={<CommentSkeleton />}>
         <CommentList comments={comments} onReply={beginReply} />
       </Suspense>
     </section>
