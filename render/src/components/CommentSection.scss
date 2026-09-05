@@ -329,6 +329,7 @@
   align-items: center;
   flex-wrap: nowrap;
   gap: 8px;
+  font-size: 14px;
   line-height: 1.2;
 }
 
@@ -352,6 +353,17 @@
   text-decoration: none;
 }
 
+.comment-who a {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+}
+
+.comment-who a svg {
+  flex-shrink: 0;
+}
+
 .comment-who a:hover {
   color: var(--comment-action);
 }
@@ -365,20 +377,27 @@
   border-color: transparent transparent transparent currentColor;
 }
 
-.comment-line time {
+.comment-line time,
+.comment-reply {
+  display: inline-flex;
+  align-items: center;
   flex-shrink: 0;
+  height: 1.2em;
+  line-height: 1;
+}
+
+.comment-line time {
   color: var(--date-color);
-  font: 400 12px 'Work Sans', var(--sans);
+  font: 400 12px/1 'Work Sans', var(--sans);
   letter-spacing: 0.08em;
 }
 
 .comment-reply {
-  flex-shrink: 0;
   padding: 0;
   border: 0;
   background: none;
   color: var(--comment-action);
-  font: 700 12px inherit;
+  font: 700 12px/1 inherit;
   cursor: pointer;
   opacity: 0;
   transition: opacity .15s ease;

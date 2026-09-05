@@ -9,7 +9,7 @@ import {
   Suspense,
   type Resource,
 } from 'solid-js'
-import { MessageSquare, Send, X } from 'lucide-solid'
+import { ExternalLink, MessageSquare, Send, X } from 'lucide-solid'
 import { useApi } from '../lib/api'
 import { gravatarUrl, hashEmailForGravatar } from '../lib/gravatar'
 import { ensureWebsiteHref, fmtCommentTime } from '../lib/utils'
@@ -70,7 +70,16 @@ function loadProfile() {
   }
 }
 
-/** 将任意深度的评论关系整理为顶级评论加一层回复。 */
+/** 按发表时间比较；相同时用 id 保证顺序稳定。 */
+function compareCommentTime(a: CommentItem, b: CommentItem) {
+  const diff = Date.parse(a.createdAt) - Date.parse(b.createdAt)
+  return diff !== 0 ? diff : a.id.localeCompare(b.id)
+}
+
+/**
+ * 将任意深度的评论关系整理为顶级评论加一层回复。
+ * 楼层按时间倒序，楼中楼按时间正序。
+ */
 function createThreads(comments: CommentItem[]): CommentThread[] {
   const byId = new Map(comments.map((comment) => [comment.id, comment]))
   const rootIdOf = (comment: CommentItem) => {
@@ -83,14 +92,14 @@ function createThreads(comments: CommentItem[]): CommentThread[] {
     return current.id
   }
 
-  const roots = comments.filter(
-    (comment) => !comment.parentId || !byId.has(comment.parentId),
-  )
+  const roots = comments
+    .filter((comment) => !comment.parentId || !byId.has(comment.parentId))
+    .sort((a, b) => -compareCommentTime(a, b))
   return roots.map((root) => ({
     root,
-    replies: comments.filter(
-      (comment) => comment.id !== root.id && rootIdOf(comment) === root.id,
-    ),
+    replies: comments
+      .filter((comment) => comment.id !== root.id && rootIdOf(comment) === root.id)
+      .sort(compareCommentTime),
   }))
 }
 
@@ -137,6 +146,7 @@ function CommentName(props: { comment: CommentItem }) {
       {(url) => (
         <a href={url()} target="_blank" rel="nofollow noopener noreferrer">
           {props.comment.name}
+          <ExternalLink size={12} aria-hidden="true" />
         </a>
       )}
     </Show>
@@ -501,8 +511,8 @@ export default function CommentSection(props: { postId: string }) {
               type="text"
               inputmode="url"
               maxlength={512}
-              placeholder="网站"
-              aria-label="网站"
+              placeholder="网站/主页"
+              aria-label="网站/主页"
               autocomplete="url"
               tabindex={confirming() ? 0 : -1}
               value={website()}

@@ -60,3 +60,22 @@ export function ensureWebsiteHref(raw: string) {
   if (/^[a-z][a-z0-9+.-]*:\/\//i.test(value)) return value
   return `https://${value}`
 }
+
+/**
+ * 由网站得到站点图标地址（Google Favicon）。
+ * @param website 评论填写的网站，可空
+ * @param size CSS 像素边长，请求按 2x
+ * @returns 图标 URL；无法解析主机时为 null
+ */
+export function websiteIconUrl(website: string | null | undefined, size = 32): string | null {
+  if (!website?.trim()) return null
+  try {
+    const href = ensureWebsiteHref(website)
+    const host = new URL(href).hostname
+    if (!host) return null
+    const px = Math.max(16, Math.round(size * 2))
+    return `https://www.google.com/s2/favicons?sz=${px}&domain=${encodeURIComponent(host)}`
+  } catch {
+    return null
+  }
+}
