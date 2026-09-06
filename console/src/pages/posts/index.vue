@@ -3,7 +3,16 @@
     <div class="d-flex align-center mb-4">
       <span class="text-h6">文章管理</span>
       <v-spacer />
-      <v-btn color="primary" prepend-icon="mdi-plus" @click="$router.push('/posts/new')">
+      <v-text-field
+        v-model="search"
+        placeholder="搜索文章标题…"
+        prepend-inner-icon="mdi-magnify"
+        density="compact"
+        hide-details
+        clearable
+        class="search-field"
+      />
+      <v-btn color="primary" prepend-icon="mdi-plus" class="ml-3" @click="$router.push('/posts/new')">
         新建文章
       </v-btn>
     </div>
@@ -48,7 +57,9 @@
           </td>
         </tr>
         <tr v-if="!posts.length">
-          <td colspan="6" class="text-center text-medium-emphasis py-4">暂无文章</td>
+          <td colspan="6" class="text-center text-medium-emphasis py-4">
+            {{ (search ?? '').trim() ? '没有匹配的文章' : '暂无文章' }}
+          </td>
         </tr>
       </tbody>
     </v-table>
@@ -80,6 +91,7 @@ type PostItem = {
 }
 
 const tab = ref('all')
+const search = ref('')
 const page = ref(1)
 const size = 20
 const posts = ref<PostItem[]>([])
@@ -88,10 +100,14 @@ const loading = ref(true)
 
 const totalPages = ref(0)
 
+let searchTimer: ReturnType<typeof setTimeout> | undefined
+
 async function load() {
   loading.value = true
   const query: Record<string, string> = { page: String(page.value), size: String(size) }
   if (tab.value !== 'all') query.published = tab.value === 'published' ? 'true' : 'false'
+  const keyword = (search.value ?? '').trim()
+  if (keyword) query.search = keyword
 
   const res = await api.posts.manage.$get({ query })
   if (res.ok) {
@@ -129,5 +145,18 @@ async function remove(post: PostItem) {
 }
 
 watch(tab, () => { page.value = 1; load() })
+watch(search, () => {
+  clearTimeout(searchTimer)
+  searchTimer = setTimeout(() => {
+    page.value = 1
+    load()
+  }, 300)
+})
 onMounted(load)
 </script>
+
+<style scoped>
+.search-field {
+  max-width: 280px;
+}
+</style>

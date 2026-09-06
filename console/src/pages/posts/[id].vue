@@ -78,6 +78,7 @@
           </div>
 
           <MdEditor
+            ref="editorRef"
             v-model="form.content"
             language="zh-CN"
             :theme="editorTheme"
@@ -88,7 +89,20 @@
             class="md-editor-host"
             @onUploadImg="onUploadImg"
             @onSave="save"
-          />
+          >
+            <template #defToolbars>
+              <NormalToolbar title="图库" @onClick="openGallery">
+                <template #trigger>
+                  <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+                    <path
+                      fill="currentColor"
+                      d="M22 16V4c0-1.1-.9-2-2-2H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2m-11-4 2.03 2.71L16 11l4 5H8zM2 6v14c0 1.1.9 2 2 2h14v-2H4V6z"
+                    />
+                  </svg>
+                </template>
+              </NormalToolbar>
+            </template>
+          </MdEditor>
         </div>
       </div>
 
@@ -222,17 +236,52 @@
         </aside>
       </transition>
     </div>
-  </div>
-</template>
+
+    <v-dialog
+      :model-value="pasteDialog"
+      max-width="640"
+      :persistent="pasteUploading"
+      @update:model-value="onPasteDialogChange"
+    >
+      <v-card title="上传图片">
+        <v-card-text>
+          <div class="paste-preview-grid" :class="{ 'paste-preview-grid--single': pastePreviews.length === 1 }">
+            <figure v-for="item in pastePreviews" :key="item.url" class="paste-preview-item">
+              <img :src="item.url" :alt="item.file.name" />
+              <figcaption class="text-caption text-medium-emphasis">{{ item.file.name }}</figcaption>
+            </figure>
+          </div>
+        </v-card-text>
+          <v-card-actions>
+            <v-btn
+              variant="text"
+              prepend-icon="mdi-image-multiple-outline"
+              :disabled="pasteUploading"
+              @click="openGallery"
+            >
+              从图库选择
+            </v-btn>
+            <v-spacer />
+            <v-btn variant="text" :disabled="pasteUploading" @click="onPasteDialogChange(false)">取消</v-btn>
+            <v-btn color="primary" :loading="pasteUploading" @click="confirmPasteUpload">上传</v-btn>
+          </v-card-actions>
+        </v-card>
+      </v-dialog>
+
+      <ImageSelector v-model="galleryOpen" @select="onGallerySelect" />
+    </div>
+  </template>
 
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
 import { useTheme } from 'vuetify'
-import { MdEditor, type ToolbarNames } from 'md-editor-v3'
+import { MdEditor, NormalToolbar, type ExposeParam, type ToolbarNames } from 'md-editor-v3'
 import 'md-editor-v3/lib/style.css'
 import IconImageField from '../../components/form/IconImageField.vue'
+import ImageSelector, { type ImageItem } from '../../components/selector/ImageSelector.vue'
+import { confirmDialog } from '../../composables/useConfirm'
 import { uploadImage } from '../../imageUpload'
 import { api, resolveAssetUrl } from '../../server'
 
@@ -267,6 +316,7 @@ const toolbars: ToolbarNames[] = [
   'code',
   'link',
   'image',
+  0,
   'table',
   '-',
   'revoke',
@@ -326,23 +376,93 @@ function onSlugBlur() {
   if (form.value.slug) slugManual.value = true
 }
 
+type EditorImgInsert = { url: string; alt: string; title: string }
+type PastePreview = { file: File; url: string }
+
+const editorRef = ref<ExposeParam>()
+const pasteDialog = ref(false)
+const pastePreviews = ref<PastePreview[]>([])
+const pasteUploading = ref(false)
+const galleryOpen = ref(false)
+let pasteCallback: ((urls: EditorImgInsert[]) => void) | null = null
+
+/** 释放预览用的本地 URL，并清空待上传状态 */
+function clearPasteState() {
+  for (const item of pastePreviews.value) URL.revokeObjectURL(item.url)
+  pastePreviews.value = []
+  pasteCallback = null
+  pasteUploading.value = false
+}
+
 /**
- * 将编辑器选中的图片上传到图床，并把可访问 URL 回填进 Markdown。
+ * 编辑器粘贴、拖入或工具栏选图时先弹出预览，确认后再上传并插入。
  * @param files 待上传的文件列表
  * @param callback 编辑器提供的插入回调，参数为图片 URL 列表
  */
-async function onUploadImg(
-  files: File[],
-  callback: (urls: { url: string; alt: string; title: string }[]) => void,
-) {
-  const results: { url: string; alt: string; title: string }[] = []
-  for (const file of files) {
-    const item = await uploadImage(file)
-    if (!item) continue
-    const url = resolveAssetUrl(item.url) ?? item.url
-    results.push({ url, alt: file.name, title: file.name })
+function onUploadImg(files: File[], callback: (urls: EditorImgInsert[]) => void) {
+  if (!files.length) return
+  clearPasteState()
+  pasteCallback = callback
+  pastePreviews.value = files.map((file) => ({ file, url: URL.createObjectURL(file) }))
+  pasteDialog.value = true
+}
+
+function onPasteDialogChange(open: boolean) {
+  if (open || pasteUploading.value) return
+  pasteDialog.value = false
+  galleryOpen.value = false
+  clearPasteState()
+}
+
+function openGallery() {
+  galleryOpen.value = true
+}
+
+/**
+ * 把图片写入编辑器：粘贴流程用编辑器回调，工具栏图库用 insert。
+ * @param items 待插入的图片
+ */
+function insertEditorImages(items: EditorImgInsert[]) {
+  const callback = pasteCallback
+  pasteDialog.value = false
+  galleryOpen.value = false
+  clearPasteState()
+  if (callback) {
+    callback(items)
+    return
   }
-  callback(results)
+  const markdown = items.map((item) => `![${item.alt}](${item.url})`).join('\n')
+  editorRef.value?.insert(() => ({
+    targetValue: markdown,
+    select: false,
+  }))
+}
+
+function onGallerySelect(image: ImageItem) {
+  const url = resolveAssetUrl(image.url) ?? image.url
+  insertEditorImages([{ url, alt: image.filename, title: image.filename }])
+}
+
+/** 确认上传：全部失败时保留弹窗；有成功项则关闭并插入 Markdown */
+async function confirmPasteUpload() {
+  if (pasteUploading.value || !pastePreviews.value.length) return
+  pasteUploading.value = true
+  const results: EditorImgInsert[] = []
+  for (const item of pastePreviews.value) {
+    const uploaded = await uploadImage(item.file)
+    if (!uploaded) {
+      toast.error(`「${item.file.name}」上传失败`)
+      continue
+    }
+    const url = resolveAssetUrl(uploaded.url) ?? uploaded.url
+    results.push({ url, alt: item.file.name, title: item.file.name })
+  }
+  pasteUploading.value = false
+  if (!results.length) {
+    toast.error('上传失败')
+    return
+  }
+  insertEditorImages(results)
 }
 
 async function loadTaxonomies() {
@@ -388,10 +508,22 @@ onMounted(async () => {
 
 onUnmounted(() => {
   clearTimeout(slugTimer)
+  clearPasteState()
 })
 
 async function save() {
   if (saving.value) return
+
+  if (!form.value.published) {
+    const publish = await confirmDialog({
+      title: '是否发布',
+      message: '要将这篇文章发布到前台吗？选择「仅保存草稿」则不会对外可见。',
+      confirmText: '发布',
+      cancelText: '仅保存草稿',
+    })
+    if (publish) form.value.published = true
+  }
+
   saving.value = true
   const body = {
     title: form.value.title,
@@ -535,6 +667,35 @@ async function save() {
 .md-editor-host :deep(.md-editor) {
   height: 100%;
   border: 1px solid rgba(var(--v-theme-on-surface), 0.12);
+}
+
+.paste-preview-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 12px;
+}
+
+.paste-preview-grid--single {
+  grid-template-columns: 1fr;
+}
+
+.paste-preview-item {
+  margin: 0;
+}
+
+.paste-preview-item img {
+  display: block;
+  width: 100%;
+  max-height: 360px;
+  object-fit: contain;
+  background: rgba(0, 0, 0, 0.06);
+}
+
+.paste-preview-item figcaption {
+  margin-top: 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* ---- 设置面板 ---- */
