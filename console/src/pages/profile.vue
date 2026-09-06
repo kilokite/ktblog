@@ -201,6 +201,7 @@
 
 <script setup lang="ts">
 import { ref, computed, reactive, nextTick, onMounted, onUnmounted } from 'vue'
+import { toast } from 'vue-sonner'
 import draggable from 'vuedraggable'
 import ColorField from '../components/form/ColorField.vue'
 import IconImageField from '../components/form/IconImageField.vue'
@@ -312,7 +313,12 @@ async function save() {
   const res = await api['site-config'].$put({ json: payload as never })
   saving.value = false
   saveResult.value = res.ok ? 'ok' : 'fail'
-  if (res.ok) fullConfig = payload
+  if (res.ok) {
+    fullConfig = payload
+    toast.success('个人页已保存')
+  } else {
+    toast.error('保存失败')
+  }
   saveResultTimer = setTimeout(() => { saveResult.value = null }, 2000)
 }
 

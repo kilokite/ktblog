@@ -17,6 +17,7 @@
 
 <script setup lang="ts">
 import { ref } from 'vue';
+import { toast } from 'vue-sonner';
 import { useMainStore } from '../../store/mainStore';
 const username = ref('');
 const password = ref('');
@@ -27,7 +28,7 @@ const login = async () => {
     if (data.success) {
         useMainStore().setToken(data.token);
     } else {
-        alert('Login failed');
+        toast.error('登录失败');
     }
 }
 </script>

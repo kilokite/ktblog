@@ -228,6 +228,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { toast } from 'vue-sonner'
 import { useTheme } from 'vuetify'
 import { MdEditor, type ToolbarNames } from 'md-editor-v3'
 import 'md-editor-v3/lib/style.css'
@@ -415,7 +416,12 @@ async function save() {
   }
 
   saving.value = false
-  if (ok) router.push('/posts')
+  if (ok) {
+    toast.success(isNew.value ? (form.value.published ? '文章已发布' : '草稿已保存') : '文章已更新')
+    router.push('/posts')
+  } else {
+    toast.error('保存失败')
+  }
 }
 </script>
 

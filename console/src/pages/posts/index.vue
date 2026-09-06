@@ -61,6 +61,8 @@
 
 <script setup lang="ts">
 import { ref, watch, onMounted } from 'vue'
+import { toast } from 'vue-sonner'
+import { confirmDialog } from '../../composables/useConfirm'
 import { api } from '../../server'
 
 type PostItem = {
@@ -110,9 +112,20 @@ function formatDate(raw: string | null) {
 }
 
 async function remove(post: PostItem) {
-  if (!confirm(`确认删除「${post.title}」？`)) return
+  const ok = await confirmDialog({
+    title: '确认删除',
+    message: `确认删除「${post.title}」？`,
+    confirmText: '删除',
+    confirmColor: 'error',
+  })
+  if (!ok) return
   const res = await api.posts[':id'].$delete({ param: { id: post.id } })
-  if (res.ok) load()
+  if (res.ok) {
+    toast.success('文章已删除')
+    load()
+  } else {
+    toast.error('删除失败')
+  }
 }
 
 watch(tab, () => { page.value = 1; load() })

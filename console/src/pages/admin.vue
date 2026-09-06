@@ -133,31 +133,18 @@
         </v-window-item>
       </v-window>
     </div>
-
-    <v-snackbar v-model="snackbar" :color="snackbarColor" timeout="3000">
-      {{ snackbarText }}
-    </v-snackbar>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
+import { toast } from 'vue-sonner'
 import { api } from '../server'
 
 const tab = ref('cache')
 
 const namespaces = ref<{ name: string; entries: number }[]>([])
 const loading = ref(true)
-
-const snackbar = ref(false)
-const snackbarText = ref('')
-const snackbarColor = ref('success')
-
-function notify(text: string, color = 'success') {
-  snackbarText.value = text
-  snackbarColor.value = color
-  snackbar.value = true
-}
 
 const ossConfig = ref({
   region: '',
@@ -180,9 +167,9 @@ async function saveOssConfig() {
   savingOssConfig.value = false
   if (res.ok) {
     ossConfig.value = { ...ossConfig.value, ...(await res.json()) }
-    notify('图床配置已保存')
+    toast.success('图床配置已保存')
   } else {
-    notify('图床配置保存失败', 'error')
+    toast.error('图床配置保存失败')
   }
 }
 
@@ -193,7 +180,7 @@ async function load() {
     const stats = await res.json()
     namespaces.value = Object.entries(stats).map(([name, entries]) => ({ name, entries }))
   } else {
-    notify('缓存信息加载失败', 'error')
+    toast.error('缓存信息加载失败')
   }
   loading.value = false
 }
@@ -207,10 +194,10 @@ async function clearCache(namespace?: string) {
     ? await api.admin.cache[':namespace'].$delete({ param: { namespace } })
     : await api.admin.cache.$delete()
   if (res.ok) {
-    notify(namespace ? `已清除缓存「${namespace}」` : '已清除全部缓存')
+    toast.success(namespace ? `已清除缓存「${namespace}」` : '已清除全部缓存')
     await load()
   } else {
-    notify('清除失败', 'error')
+    toast.error('清除失败')
   }
 }
 

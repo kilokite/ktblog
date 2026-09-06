@@ -88,8 +88,10 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { toast } from 'vue-sonner'
 import draggable from 'vuedraggable'
 import PostSelector from '../../components/selector/PostSelector.vue'
+import { confirmDialog } from '../../composables/useConfirm'
 import { api } from '../../server'
 
 type SeriesPost = {
@@ -134,15 +136,31 @@ async function addPost(post: { id: string }) {
     param: { id: seriesId },
     json: { postId: post.id },
   })
-  if (res.ok) load()
+  if (res.ok) {
+    toast.success('已添加到系列')
+    load()
+  } else {
+    toast.error('添加失败')
+  }
 }
 
 async function removePost(post: SeriesPost) {
-  if (!confirm(`确认从系列中移除「${post.title}」？`)) return
+  const ok = await confirmDialog({
+    title: '确认移除',
+    message: `确认从系列中移除「${post.title}」？`,
+    confirmText: '移除',
+    confirmColor: 'error',
+  })
+  if (!ok) return
   const res = await api.series[':id'].posts[':postId'].$delete({
     param: { id: seriesId, postId: post.id },
   })
-  if (res.ok) load()
+  if (res.ok) {
+    toast.success('已从系列移除')
+    load()
+  } else {
+    toast.error('移除失败')
+  }
 }
 
 async function saveOrder() {
@@ -152,7 +170,12 @@ async function saveOrder() {
     json: { postIds: posts.value.map((post) => post.id) },
   })
   savingOrder.value = false
-  if (res.ok) load()
+  if (res.ok) {
+    toast.success('排序已保存')
+    load()
+  } else {
+    toast.error('排序保存失败')
+  }
 }
 
 onMounted(load)

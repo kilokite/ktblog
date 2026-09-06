@@ -57,17 +57,15 @@
     </v-table>
 
     <IconSelector v-model="showSelector" :pack="previewPack" />
-
-    <v-snackbar v-model="snackbar" :color="snackbarColor" timeout="3000">
-      {{ snackbarText }}
-    </v-snackbar>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
-import { api } from '../../server'
+import { toast } from 'vue-sonner'
 import IconSelector from '../../components/selector/IconSelector.vue'
+import { confirmDialog } from '../../composables/useConfirm'
+import { api } from '../../server'
 
 type PackItem = {
   name: string
@@ -81,16 +79,6 @@ const installing = ref<string | null>(null)
 
 const showSelector = ref(false)
 const previewPack = ref<string | undefined>(undefined)
-
-const snackbar = ref(false)
-const snackbarText = ref('')
-const snackbarColor = ref('success')
-
-function notify(text: string, color = 'success') {
-  snackbarText.value = text
-  snackbarColor.value = color
-  snackbar.value = true
-}
 
 async function load() {
   loading.value = true
@@ -106,22 +94,28 @@ async function install(pack: PackItem) {
   const res = await api['icon-packs'][':name'].install.$post({ param: { name: pack.name } })
   if (res.ok) {
     const data = await res.json()
-    notify(`「${pack.name}」安装完成，共 ${'iconCount' in data ? data.iconCount : 0} 个图标`)
+    toast.success(`「${pack.name}」安装完成，共 ${'iconCount' in data ? data.iconCount : 0} 个图标`)
     await load()
   } else {
-    notify(`「${pack.name}」安装失败`, 'error')
+    toast.error(`「${pack.name}」安装失败`)
   }
   installing.value = null
 }
 
 async function remove(pack: PackItem) {
-  if (!confirm(`确认删除图标包「${pack.name}」？`)) return
+  const ok = await confirmDialog({
+    title: '确认删除',
+    message: `确认删除图标包「${pack.name}」？`,
+    confirmText: '删除',
+    confirmColor: 'error',
+  })
+  if (!ok) return
   const res = await api['icon-packs'][':name'].$delete({ param: { name: pack.name } })
   if (res.ok) {
-    notify(`「${pack.name}」已删除`)
+    toast.success(`「${pack.name}」已删除`)
     await load()
   } else {
-    notify(`「${pack.name}」删除失败`, 'error')
+    toast.error(`「${pack.name}」删除失败`)
   }
 }
 

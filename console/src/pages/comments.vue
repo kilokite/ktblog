@@ -38,9 +38,6 @@
     </v-tabs>
 
     <v-divider />
-    <v-alert v-if="notice" :type="noticeType" variant="tonal" density="compact" class="mt-3">
-      {{ notice }}
-    </v-alert>
     <v-progress-linear v-if="loading" indeterminate class="mt-2" />
 
     <v-table v-else density="compact">
@@ -116,7 +113,9 @@
 
 <script setup lang="ts">
 import { onMounted, ref, watch } from 'vue'
+import { toast } from 'vue-sonner'
 import type { SiteConfig } from '@server/lib/site-config-schema'
+import { confirmDialog } from '../composables/useConfirm'
 import { api } from '../server'
 
 type CommentStatus = 'PENDING' | 'APPROVED'
@@ -146,8 +145,6 @@ const configLoading = ref(true)
 const configSaving = ref(false)
 const moderation = ref<'instant' | 'review'>('instant')
 const siteConfig = ref<SiteConfig | null>(null)
-const notice = ref('')
-const noticeType = ref<'success' | 'error'>('success')
 
 async function loadComments() {
   loading.value = true
@@ -172,7 +169,7 @@ async function loadConfig() {
     siteConfig.value = await res.json()
     moderation.value = siteConfig.value.comments.moderation
   } else {
-    showNotice('站点配置加载失败', 'error')
+    toast.error('站点配置加载失败')
   }
   configLoading.value = false
 }
@@ -187,9 +184,9 @@ async function saveModeration() {
   const res = await api['site-config'].$put({ json: next })
   if (res.ok) {
     siteConfig.value = await res.json()
-    showNotice('审核模式已保存', 'success')
+    toast.success('审核模式已保存')
   } else {
-    showNotice('审核模式保存失败', 'error')
+    toast.error('审核模式保存失败')
   }
   configSaving.value = false
 }
@@ -200,31 +197,32 @@ async function setStatus(comment: CommentItem, status: CommentStatus) {
     json: { status },
   })
   if (res.ok) {
-    showNotice(status === 'APPROVED' ? '评论已通过' : '评论已隐藏', 'success')
+    toast.success(status === 'APPROVED' ? '评论已通过' : '评论已隐藏')
     await loadComments()
   } else {
-    showNotice('操作失败', 'error')
+    toast.error('操作失败')
   }
 }
 
 async function remove(comment: CommentItem) {
-  if (!confirm(`确认删除 ${comment.name} 的评论？其下所有回复也会被删除。`)) return
+  const ok = await confirmDialog({
+    title: '确认删除',
+    message: `确认删除 ${comment.name} 的评论？其下所有回复也会被删除。`,
+    confirmText: '删除',
+    confirmColor: 'error',
+  })
+  if (!ok) return
   const res = await api.comments[':id'].$delete({ param: { id: comment.id } })
   if (res.ok) {
-    showNotice('评论已删除', 'success')
+    toast.success('评论已删除')
     await loadComments()
   } else {
-    showNotice('删除失败', 'error')
+    toast.error('删除失败')
   }
 }
 
 function formatDate(raw: string) {
   return new Date(raw).toLocaleString('zh-CN')
-}
-
-function showNotice(message: string, type: 'success' | 'error') {
-  notice.value = message
-  noticeType.value = type
 }
 
 watch(tab, () => {

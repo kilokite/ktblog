@@ -28,6 +28,8 @@
             </div>
         </v-main>
         <Auth v-if="!mainStore.authenticated" />
+        <ConfirmDialog />
+        <Toaster position="top-right" theme="dark" rich-colors />
     </v-app>
 
 </template>
@@ -35,7 +37,9 @@
 <script setup lang="ts">
 import { ref, onMounted, computed } from 'vue';
 import { useTheme } from 'vuetify';
+import { Toaster } from 'vue-sonner';
 import Auth from '../compose/Auth.vue';
+import ConfirmDialog from '../ConfirmDialog.vue';
 import { useMainStore } from '../../store/mainStore';
 import logoLight from '../../../../share_assets/logo.svg?url';
 import logoDark from '../../../../share_assets/logo_dark.svg?url';

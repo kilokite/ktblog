@@ -107,28 +107,13 @@
         </v-card-text>
       </v-card>
     </v-dialog>
-
-    <v-dialog v-model="deleteDialog" max-width="420">
-      <v-card title="确认删除">
-        <v-card-text>
-          确认删除图片「{{ pendingDelete?.filename }}」？OSS 上的文件也会被删除。
-        </v-card-text>
-        <v-card-actions>
-          <v-spacer />
-          <v-btn variant="text" @click="deleteDialog = false">取消</v-btn>
-          <v-btn color="error" :loading="deleting" @click="confirmDelete">删除</v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
-
-    <v-snackbar v-model="snackbar" :color="snackbarColor" timeout="3000">
-      {{ snackbarText }}
-    </v-snackbar>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
+import { toast } from 'vue-sonner'
+import { confirmDialog } from '../composables/useConfirm'
 import { api } from '../server'
 import { uploadImage, type ImageItem } from '../imageUpload'
 
@@ -143,20 +128,6 @@ const configLoaded = ref(false)
 
 const previewDialog = ref(false)
 const preview = ref<ImageItem | null>(null)
-
-const deleteDialog = ref(false)
-const pendingDelete = ref<ImageItem | null>(null)
-const deleting = ref(false)
-
-const snackbar = ref(false)
-const snackbarText = ref('')
-const snackbarColor = ref('success')
-
-function notify(text: string, color = 'success') {
-  snackbarText.value = text
-  snackbarColor.value = color
-  snackbar.value = true
-}
 
 /** v-infinite-scroll 的加载回调：按游标取下一页，到底后标记 empty */
 async function onLoad({ done }: { done: (status: 'ok' | 'empty' | 'error') => void }) {
@@ -189,8 +160,8 @@ async function onFilesSelected(e: Event) {
     }
   }
   uploading.value = false
-  if (ok === files.length) notify(`已上传 ${ok} 张图片`)
-  else notify(`${ok}/${files.length} 张上传成功`, 'warning')
+  if (ok === files.length) toast.success(`已上传 ${ok} 张图片`)
+  else toast.warning(`${ok}/${files.length} 张上传成功`)
 }
 
 function openPreview(item: ImageItem) {
@@ -200,30 +171,25 @@ function openPreview(item: ImageItem) {
 
 async function copyUrl(item: ImageItem) {
   await navigator.clipboard.writeText(item.url)
-  notify('URL 已复制')
+  toast.success('URL 已复制')
 }
 
-/** 打开删除确认弹窗 */
-function askDelete(item: ImageItem) {
-  pendingDelete.value = item
-  deleteDialog.value = true
-}
-
-/** 确认后执行删除 */
-async function confirmDelete() {
-  const item = pendingDelete.value
-  if (!item) return
-  deleting.value = true
+/** 确认后删除图片及其 OSS 文件 */
+async function askDelete(item: ImageItem) {
+  const ok = await confirmDialog({
+    title: '确认删除',
+    message: `确认删除图片「${item.filename}」？OSS 上的文件也会被删除。`,
+    confirmText: '删除',
+    confirmColor: 'error',
+  })
+  if (!ok) return
   const res = await api.images[':id'].$delete({ param: { id: item.id } })
-  deleting.value = false
   if (res.ok) {
     items.value = items.value.filter((i) => i.id !== item.id)
     if (preview.value?.id === item.id) previewDialog.value = false
-    deleteDialog.value = false
-    pendingDelete.value = null
-    notify('已删除')
+    toast.success('已删除')
   } else {
-    notify('删除失败', 'error')
+    toast.error('删除失败')
   }
 }
 

@@ -51,15 +51,12 @@
         <v-btn @click="emit('update:modelValue', false)">取消</v-btn>
       </v-card-actions>
     </v-card>
-
-    <v-snackbar v-model="snackbar" :color="snackbarColor" timeout="3000">
-      {{ snackbarText }}
-    </v-snackbar>
   </v-dialog>
 </template>
 
 <script setup lang="ts">
 import { ref, watch } from 'vue'
+import { toast } from 'vue-sonner'
 import { api } from '../../server'
 import { uploadImage, type ImageItem } from '../../imageUpload'
 
@@ -81,16 +78,6 @@ const reloadKey = ref(0)
 
 const fileInput = ref<HTMLInputElement | null>(null)
 const uploading = ref(false)
-
-const snackbar = ref(false)
-const snackbarText = ref('')
-const snackbarColor = ref('success')
-
-function notify(text: string, color = 'success') {
-  snackbarText.value = text
-  snackbarColor.value = color
-  snackbar.value = true
-}
 
 async function onFilesSelected(e: Event) {
   const input = e.target as HTMLInputElement
@@ -114,8 +101,8 @@ async function onFilesSelected(e: Event) {
     select(uploaded[0])
     return
   }
-  if (uploaded.length === files.length) notify(`已上传 ${uploaded.length} 张图片`)
-  else notify(`${uploaded.length}/${files.length} 张上传成功`, 'warning')
+  if (uploaded.length === files.length) toast.success(`已上传 ${uploaded.length} 张图片`)
+  else toast.warning(`${uploaded.length}/${files.length} 张上传成功`)
 }
 
 /** v-infinite-scroll 的加载回调：按游标取下一页，到底后标记 empty */

@@ -443,6 +443,7 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { toast } from 'vue-sonner'
 import draggable from 'vuedraggable'
 import type { SidebarCardKey } from '@server/lib/site-config-schema'
 import ColorField from '../../components/form/ColorField.vue'
@@ -588,6 +589,8 @@ async function save() {
   const res = await api['site-config'].$put({ json: form.value })
   saving.value = false
   saveResult.value = res.ok ? 'ok' : 'fail'
+  if (res.ok) toast.success('站点设置已保存')
+  else toast.error('保存失败')
   saveResultTimer = setTimeout(() => { saveResult.value = null }, 2000)
 }
 

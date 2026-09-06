@@ -93,7 +93,9 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
+import { toast } from 'vue-sonner'
 import ColorField from '../components/form/ColorField.vue'
+import { confirmDialog } from '../composables/useConfirm'
 import { api } from '../server'
 
 type Item = {
@@ -154,39 +156,52 @@ function openEdit(item: Item) {
 
 async function save() {
   saving.value = true
+  let res
   if (tab.value === 'series') {
     const json = {
       title: form.value.name,
       slug: form.value.slug,
       description: form.value.description || undefined,
     }
-    if (editing.value) {
-      await api.series[':id'].$put({ param: { id: editing.value.id }, json })
-    } else {
-      await api.series.$post({ json })
-    }
+    res = editing.value
+      ? await api.series[':id'].$put({ param: { id: editing.value.id }, json })
+      : await api.series.$post({ json })
   } else {
     const endpoint = tab.value === 'categories' ? api.categories : api.tags
     const json = { name: form.value.name, slug: form.value.slug, color: form.value.color }
-    if (editing.value) {
-      await endpoint[':id'].$put({ param: { id: editing.value.id }, json })
-    } else {
-      await endpoint.$post({ json })
-    }
+    res = editing.value
+      ? await endpoint[':id'].$put({ param: { id: editing.value.id }, json })
+      : await endpoint.$post({ json })
   }
   saving.value = false
-  dialog.value = false
-  load()
+  if (res.ok) {
+    toast.success(editing.value ? `${label.value}已更新` : `${label.value}已创建`)
+    dialog.value = false
+    load()
+  } else {
+    toast.error(editing.value ? `${label.value}更新失败` : `${label.value}创建失败`)
+  }
 }
 
 async function remove(item: Item) {
-  if (!confirm(`确认删除${label.value}「${item.name}」？`)) return
+  const ok = await confirmDialog({
+    title: '确认删除',
+    message: `确认删除${label.value}「${item.name}」？`,
+    confirmText: '删除',
+    confirmColor: 'error',
+  })
+  if (!ok) return
   const res = tab.value === 'categories'
     ? await api.categories[':id'].$delete({ param: { id: item.id } })
     : tab.value === 'tags'
       ? await api.tags[':id'].$delete({ param: { id: item.id } })
       : await api.series[':id'].$delete({ param: { id: item.id } })
-  if (res.ok) load()
+  if (res.ok) {
+    toast.success(`${label.value}已删除`)
+    load()
+  } else {
+    toast.error('删除失败')
+  }
 }
 
 function openSeries(item: Item) {

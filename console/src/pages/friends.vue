@@ -174,9 +174,11 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
+import { toast } from 'vue-sonner'
 import draggable from 'vuedraggable'
 import ColorField from '../components/form/ColorField.vue'
 import IconImageField from '../components/form/IconImageField.vue'
+import { confirmDialog } from '../composables/useConfirm'
 import { api, resolveAssetUrl } from '../server'
 
 interface Sticker {
@@ -312,25 +314,39 @@ function buildPayload() {
 
 async function save() {
   saving.value = true
-  if (editing.value) {
-    await api['friend-links'][':id'].$put({
-      param: { id: editing.value.id },
-      json: buildPayload(),
-    })
-  } else {
-    await api['friend-links'].$post({
-      json: { ...buildPayload(), sortOrder: list.value.length },
-    })
-  }
+  const res = editing.value
+    ? await api['friend-links'][':id'].$put({
+        param: { id: editing.value.id },
+        json: buildPayload(),
+      })
+    : await api['friend-links'].$post({
+        json: { ...buildPayload(), sortOrder: list.value.length },
+      })
   saving.value = false
-  dialog.value = false
-  load()
+  if (res.ok) {
+    toast.success(editing.value ? '友链已更新' : '友链已创建')
+    dialog.value = false
+    load()
+  } else {
+    toast.error(editing.value ? '友链更新失败' : '友链创建失败')
+  }
 }
 
 async function remove(item: Item) {
-  if (!confirm(`确认删除友链「${item.name}」？`)) return
+  const ok = await confirmDialog({
+    title: '确认删除',
+    message: `确认删除友链「${item.name}」？`,
+    confirmText: '删除',
+    confirmColor: 'error',
+  })
+  if (!ok) return
   const res = await api['friend-links'][':id'].$delete({ param: { id: item.id } })
-  if (res.ok) load()
+  if (res.ok) {
+    toast.success('友链已删除')
+    load()
+  } else {
+    toast.error('删除失败')
+  }
 }
 
 /** 进入拖拽排序模式；再次点击时按当前列表顺序保存 sortOrder */
@@ -340,14 +356,19 @@ async function toggleSorting() {
     return
   }
   savingOrder.value = true
-  await Promise.all(
+  const results = await Promise.all(
     list.value.map((entry, i) =>
       entry.sortOrder === i
-        ? Promise.resolve()
+        ? Promise.resolve(null)
         : api['friend-links'][':id'].$put({ param: { id: entry.id }, json: { sortOrder: i } }),
     ),
   )
   savingOrder.value = false
+  if (results.some((res) => res && !res.ok)) {
+    toast.error('排序保存失败')
+    return
+  }
+  toast.success('排序已保存')
   sorting.value = false
   load()
 }
