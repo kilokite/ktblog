@@ -25,8 +25,8 @@ function createEmptySiteConfig(): SiteConfig {
         gradientBar: { enabled: true, preset: 'rainbow' },
       },
       sidebar: {
-        cards: { profile: true, nowPlaying: true, featuredLink: true, tagPool: true },
-        cardOrder: ['profile', 'nowPlaying', 'featuredLink', 'tagPool'],
+        cards: { profile: true, nowPlaying: true, featuredLink: true, tagPool: true, toc: true },
+        cardOrder: ['profile', 'nowPlaying', 'featuredLink', 'tagPool', 'toc'],
         nowPlayingLabel: '',
         playlist: [],
         featuredLink: { title: '', description: '' },

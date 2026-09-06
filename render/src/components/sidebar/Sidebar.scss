@@ -3,18 +3,11 @@
   flex-direction: column;
   gap: 14px;
 
-  // 桌面端整体吸顶：偏移量 = 导航栏 54px + 16px 余量
+  // 桌面端吸顶。过长时 --sidebar-sticky-top 为负，随页面滚动露出底部，不内部滚动
   @media (min-width: 1025px) {
     position: sticky;
-    top: 70px;
+    top: var(--sidebar-sticky-top, 70px);
     align-self: start;
-    max-height: calc(100vh - 86px);
-    overflow-y: auto;
-    scrollbar-width: none;
-
-    &::-webkit-scrollbar {
-      display: none;
-    }
   }
 
   @media (max-width: 1024px) {

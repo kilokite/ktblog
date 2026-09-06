@@ -341,6 +341,29 @@
                     />
                   </div>
                 </template>
+
+                <!-- 文章目录 -->
+                <template v-else-if="element === 'toc'">
+                  <div class="d-flex align-center justify-space-between">
+                    <div class="d-flex align-center ga-2">
+                      <v-icon class="drag-handle text-medium-emphasis" size="small" style="cursor: grab">mdi-drag-vertical</v-icon>
+                      <div>
+                        <div class="text-subtitle-2">文章目录卡片</div>
+                        <div class="text-caption text-medium-emphasis">
+                          仅文章页显示：目录、阅读进度与点赞
+                        </div>
+                      </div>
+                    </div>
+                    <v-switch
+                      v-model="form.renderUi.sidebar.cards.toc"
+                      color="primary"
+                      hide-details
+                      density="compact"
+                      inset
+                      class="flex-grow-0"
+                    />
+                  </div>
+                </template>
               </div>
             </template>
           </draggable>
@@ -521,8 +544,9 @@ function createDefaultForm() {
           nowPlaying: true,
           featuredLink: true,
           tagPool: true,
+          toc: true,
         },
-        cardOrder: ['profile', 'nowPlaying', 'featuredLink', 'tagPool'] as SidebarCardKey[],
+        cardOrder: ['profile', 'nowPlaying', 'featuredLink', 'tagPool', 'toc'] as SidebarCardKey[],
         nowPlayingLabel: '',
         playlist: [] as { title: string; audioUrl: string; coverUrl: string }[],
         featuredLink: {

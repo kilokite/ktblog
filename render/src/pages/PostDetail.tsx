@@ -144,15 +144,17 @@ export default function PostDetail() {
         </Suspense>
       </main>
 
-      <Sidebar>
-        {/* 读取 post() 需要自带 Suspense 边界，否则会挂起 App 顶层包裹
-            页面过渡的 Suspense，导致路由切换时 Transition 被打断无法跳转 */}
-        <Suspense>
-          <Show when={post()}>
-            {(p) => <PostAsideCard postId={p().id} body={bodyEl()} />}
-          </Show>
-        </Suspense>
-      </Sidebar>
+      <Sidebar
+        toc={
+          /* 读取 post() 需要自带 Suspense 边界，否则会挂起 App 顶层包裹
+             页面过渡的 Suspense，导致路由切换时 Transition 被打断无法跳转 */
+          <Suspense>
+            <Show when={post()}>
+              {(p) => <PostAsideCard postId={p().id} body={bodyEl()} />}
+            </Show>
+          </Suspense>
+        }
+      />
     </section>
   )
 }

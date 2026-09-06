@@ -31,7 +31,7 @@ export const musicTrackSchema = z.object({
 })
 
 /** 侧边栏卡片标识，用于启用开关与排序 */
-export const sidebarCardKeys = ['profile', 'nowPlaying', 'featuredLink', 'tagPool'] as const
+export const sidebarCardKeys = ['profile', 'nowPlaying', 'featuredLink', 'tagPool', 'toc'] as const
 
 /** 侧边栏各卡片的启用开关 */
 export const sidebarCardsSchema = z.object({
@@ -39,6 +39,7 @@ export const sidebarCardsSchema = z.object({
   nowPlaying: z.boolean().default(true),
   featuredLink: z.boolean().default(true),
   tagPool: z.boolean().default(true),
+  toc: z.boolean().default(true),
 })
 
 const DEFAULT_SIDEBAR_CARDS = {
@@ -46,6 +47,7 @@ const DEFAULT_SIDEBAR_CARDS = {
   nowPlaying: true,
   featuredLink: true,
   tagPool: true,
+  toc: true,
 }
 
 const DEFAULT_SIDEBAR_CARD_ORDER = [...sidebarCardKeys]
