@@ -91,7 +91,8 @@
     text-transform: uppercase;
   }
 
-  .post-date {
+  .post-date,
+  .post-views {
     font-family: 'Work Sans', var(--sans);
     font-size: 12px;
     font-weight: 400;
@@ -99,6 +100,11 @@
     letter-spacing: 0.18em;
     color: var(--date-color);
     white-space: nowrap;
+  }
+
+  .post-views {
+    letter-spacing: 0.08em;
+    text-transform: none;
   }
 
   .post-card-title {

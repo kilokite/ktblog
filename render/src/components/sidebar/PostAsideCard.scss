@@ -7,7 +7,6 @@
   .pa-toc {
     display: flex;
     flex-direction: column;
-    // 无间隙，保证子级左侧辅助线纵向连续
     gap: 0;
     margin-bottom: 12px;
     padding-bottom: 12px;
@@ -38,11 +37,9 @@
       font-weight: 600;
     }
 
-    // 子级：左边框形成辅助线，缩进用内边距实现
     &.pa-depth-2,
     &.pa-depth-3 {
       margin-left: 14px;
-      border-left: 1px solid var(--border);
     }
 
     &.pa-depth-2 {

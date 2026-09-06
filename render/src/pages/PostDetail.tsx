@@ -1,9 +1,10 @@
 import { createEffect, createResource, createSignal, For, Show, Suspense } from 'solid-js'
 import { A, useParams } from '@solidjs/router'
-import { BookMarked, CalendarDays, ChevronLeft, ChevronRight } from 'lucide-solid'
+import { BookMarked, ChevronLeft, ChevronRight } from 'lucide-solid'
 import { useApi } from '../lib/api'
 import { enhanceCodeBlocks } from '../lib/code-copy'
-import { fmtDate } from '../lib/utils'
+import { fmtCount, fmtDate } from '../lib/utils'
+import { recordPostView } from '../lib/views'
 import Loading from '../components/Loading'
 import Sidebar from '../components/sidebar/Sidebar'
 import PostAsideCard from '../components/sidebar/PostAsideCard'
@@ -23,11 +24,25 @@ export default function PostDetail() {
       return res.json()
     },
   )
+  const [viewCount, setViewCount] = createSignal<number>()
 
   // 正文挂载后为代码块注入复制按钮（仅客户端，切换文章时对新正文重跑）
   createEffect(() => {
     const el = bodyEl()
     if (el) enhanceCodeBlocks(el)
+  })
+
+  // 文章就绪后上报浏览；服务端按 visitorId 24h 去重，本会话内同一篇只请求一次
+  createEffect(() => {
+    const data = post()
+    if (!data) {
+      setViewCount(undefined)
+      return
+    }
+    setViewCount(data.viewCount)
+    void recordPostView(api, data.id).then((count) => {
+      if (count != null) setViewCount(count)
+    })
   })
 
   return (
@@ -44,11 +59,19 @@ export default function PostDetail() {
                     <header class="article-header">
                       <div class="article-meta">
                         <Show when={data.category}>
-                          {(cat) => <span class="article-category">{cat().name}</span>}
+                          {(cat) => (
+                            <A href={`/category/${cat().slug}`} class="article-category">
+                              {cat().name}
+                            </A>
+                          )}
                         </Show>
                         <Show when={data.tags?.length}>
                           <For each={data.tags}>
-                            {(t) => <span class="article-tag">#{t.tag.name}</span>}
+                            {(t) => (
+                              <A href={`/tag/${t.tag.slug}`} class="article-tag">
+                                #{t.tag.name}
+                              </A>
+                            )}
                           </For>
                         </Show>
                         {/* <Show when={data.author}>
@@ -58,10 +81,8 @@ export default function PostDetail() {
                             </div>
                           )}
                         </Show> */}
-                        <span class="article-date">
-                          <CalendarDays size={13} aria-hidden="true" />
-                          {dateStr}
-                        </span>
+                        <span class="article-date">{dateStr}</span>
+                        <span class="article-views">{fmtCount(viewCount() ?? data.viewCount)} 阅读</span>
                       </div>
                       <h1 class="article-title">{data.title}</h1>
                     </header>
@@ -78,17 +99,19 @@ export default function PostDetail() {
                   <Show when={data.series}>
                     {(series) => (
                       <nav class="series-nav" aria-label={`系列：${series().title}`}>
-                        <div class="series-heading">
+                        <header class="series-heading">
                           <div class="series-title">
-                            <BookMarked size={19} aria-hidden="true" />
-                            <A href={`/series/${series().slug}`} class="series-name">
-                              {series().title}
-                            </A>
+                            <BookMarked size={24} aria-hidden="true" />
+                            <h2>
+                              <A href={`/series/${series().slug}`} class="series-name">
+                                {series().title}
+                              </A>
+                            </h2>
                           </div>
                           <span class="series-progress">
                             {series().index} / {series().total}
                           </span>
-                        </div>
+                        </header>
                         <Show when={series().description}>
                           {(description) => <p class="series-description">{description()}</p>}
                         </Show>

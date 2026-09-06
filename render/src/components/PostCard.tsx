@@ -1,6 +1,6 @@
 import { Show } from 'solid-js'
 import { A } from '@solidjs/router'
-import { fmtDate } from '../lib/utils'
+import { fmtCount, fmtDate } from '../lib/utils'
 import './PostCard.scss'
 
 export type PostCardData = {
@@ -10,6 +10,7 @@ export type PostCardData = {
   coverUrl?: string | null
   publishedAt?: string | null
   createdAt: string
+  viewCount?: number
   category?: { name: string } | null
   tags?: { tag: { name: string } }[]
 }
@@ -28,6 +29,7 @@ export default function PostCard(props: { post: PostCardData }) {
           <span class="post-date">
             {fmtDate(props.post.publishedAt ?? props.post.createdAt)}
           </span>
+          <span class="post-views">{fmtCount(props.post.viewCount ?? 0)} 阅读</span>
         </div>
         <h2 class="post-card-title">{props.post.title}</h2>
         <Show when={props.post.summary}>

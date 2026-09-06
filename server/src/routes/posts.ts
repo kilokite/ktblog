@@ -21,8 +21,11 @@ const createSchema = z.object({
 
 const updateSchema = createSchema.partial()
 
-/** 点赞接口的访客标识（客户端生成并持久化的 UUID，对应 Reaction.visitorId） */
+/** 点赞 / 浏览接口的访客标识（客户端生成并持久化的 UUID） */
 const visitorIdSchema = z.string().uuid()
+
+/** 同一访客对同一文章的浏览去重窗口 */
+const VIEW_DEDUP_MS = 24 * 60 * 60 * 1000
 
 const publicAuthorSelect = { displayName: true } as const
 
@@ -48,6 +51,7 @@ const listSelect = {
   published: true,
   publishedAt: true,
   createdAt: true,
+  viewCount: true,
   author: { select: userPublicSelect },
   category: true,
   tags: { select: { tag: true } },
@@ -61,9 +65,46 @@ const publicListSelect = {
   coverUrl: true,
   publishedAt: true,
   createdAt: true,
+  viewCount: true,
   author: { select: publicAuthorSelect },
   category: true,
   tags: { select: { tag: true } },
+}
+
+/**
+ * 记录一次已发布文章的浏览。同一访客在去重窗口内只计一次。
+ * @param postId 文章 id
+ * @param visitorId 客户端持久化的访客 UUID
+ * @returns 最新浏览量与本次是否计入；文章不存在或未发布时为 null
+ */
+async function recordPostView(postId: string, visitorId: string) {
+  const post = await prisma.post.findFirst({
+    where: { id: postId, published: true },
+    select: { id: true, viewCount: true },
+  })
+  if (!post) return null
+
+  const existing = await prisma.postView.findUnique({
+    where: { postId_visitorId: { postId, visitorId } },
+  })
+  if (existing && Date.now() - existing.lastViewedAt.getTime() < VIEW_DEDUP_MS) {
+    return { viewCount: post.viewCount, counted: false }
+  }
+
+  const [, updated] = await prisma.$transaction([
+    prisma.postView.upsert({
+      where: { postId_visitorId: { postId, visitorId } },
+      create: { postId, visitorId },
+      update: { lastViewedAt: new Date() },
+    }),
+    prisma.post.update({
+      where: { id: postId },
+      data: { viewCount: { increment: 1 } },
+      select: { viewCount: true },
+    }),
+  ])
+
+  return { viewCount: updated.viewCount, counted: true }
 }
 
 const posts = new Hono()
@@ -204,6 +245,17 @@ const posts = new Hono()
 
       const count = await prisma.reaction.count({ where: { postId } })
       return c.json({ count, liked: !existing })
+    },
+  )
+  .post(
+    '/:id/views',
+    zValidator('json', z.object({ visitorId: visitorIdSchema })),
+    async (c) => {
+      const postId = c.req.param('id')
+      const { visitorId } = c.req.valid('json')
+      const result = await recordPostView(postId, visitorId)
+      if (!result) return c.json({ error: 'not_found' }, 404)
+      return c.json(result)
     },
   )
   .post('/', authMiddleware, zValidator('json', createSchema), async (c) => {

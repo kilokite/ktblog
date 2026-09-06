@@ -25,6 +25,15 @@ export function symbolIconSize(symbol: string): 'sm' | 'lg' {
   return new URLSearchParams(query).get('size') === 'lg' ? 'lg' : 'sm'
 }
 
+/**
+ * 将浏览量格式化为千分位数字。
+ * @param count 浏览次数
+ * @returns 如 `1,234`
+ */
+export function fmtCount(count: number) {
+  return count.toLocaleString('zh-CN')
+}
+
 export function fmtDate(raw: string) {
   const d = new Date(raw)
   const y = d.getFullYear()

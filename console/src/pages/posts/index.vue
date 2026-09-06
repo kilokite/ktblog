@@ -26,6 +26,7 @@
           <th>标题</th>
           <th>分类</th>
           <th>状态</th>
+          <th>浏览</th>
           <th>时间</th>
           <th style="width: 120px">操作</th>
         </tr>
@@ -39,6 +40,7 @@
               {{ post.published ? '已发布' : '草稿' }}
             </v-chip>
           </td>
+          <td>{{ post.viewCount.toLocaleString('zh-CN') }}</td>
           <td>{{ formatDate(post.published ? post.publishedAt : post.createdAt) }}</td>
           <td>
             <v-btn icon="mdi-pencil" size="small" variant="text" @click="$router.push(`/posts/${post.id}`)" />
@@ -46,7 +48,7 @@
           </td>
         </tr>
         <tr v-if="!posts.length">
-          <td colspan="5" class="text-center text-medium-emphasis py-4">暂无文章</td>
+          <td colspan="6" class="text-center text-medium-emphasis py-4">暂无文章</td>
         </tr>
       </tbody>
     </v-table>
@@ -70,6 +72,7 @@ type PostItem = {
   published: boolean
   publishedAt: string | null
   createdAt: string
+  viewCount: number
   category: { id: string; name: string; slug: string } | null
   tags: { tag: { id: string; name: string; slug: string } }[]
 }

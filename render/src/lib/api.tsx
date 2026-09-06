@@ -3,7 +3,7 @@ import type { JSX } from 'solid-js'
 import { hc } from 'hono/client'
 import type { ApiType } from '@server/routes'
 
-type ApiClient = ReturnType<typeof hc<ApiType>>
+export type ApiClient = ReturnType<typeof hc<ApiType>>
 
 const ApiContext = createContext<ApiClient>()
 

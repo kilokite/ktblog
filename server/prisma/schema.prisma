@@ -70,10 +70,12 @@ model Post {
   seriesOrder Int?      @map("series_order")
   createdAt   DateTime  @default(now()) @map("created_at")
   updatedAt   DateTime  @updatedAt @map("updated_at")
+  viewCount   Int       @default(0) @map("view_count")
 
   tags      PostTag[]
   comments  Comment[]
   reactions Reaction[]
+  views     PostView[]
 
   @@index([authorId])
   @@index([categoryId])
@@ -156,6 +158,17 @@ model Reaction {
 
   @@id([postId, visitorId])
   @@map("reactions")
+}
+
+/// 浏览去重：同一访客对同一文章只保留一行，配合 Post.viewCount 计数
+model PostView {
+  postId       String   @map("post_id") @db.Char(25)
+  post         Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  visitorId    String   @map("visitor_id") @db.VarChar(36)
+  lastViewedAt DateTime @default(now()) @map("last_viewed_at")
+
+  @@id([postId, visitorId])
+  @@map("post_views")
 }
 
 // ── 友链 ─────────────────────────────────────────
