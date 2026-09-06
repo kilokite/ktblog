@@ -23,10 +23,6 @@
   line-height: 1.2;
 }
 
-.comment-form {
-  margin-bottom: 32px;
-}
-
 .comment-replying {
   display: flex;
   align-items: center;
@@ -270,16 +266,11 @@
   font-size: 12px;
 }
 
-.comment-empty {
-  margin: 0;
-  color: var(--date-color);
-  font-size: 13px;
-}
-
 .comment-list {
   display: flex;
   flex-direction: column;
   gap: 16px;
+  margin-top: 32px;
 }
 
 .comment-row {

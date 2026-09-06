@@ -204,7 +204,7 @@ function CommentList(props: {
   const threads = createMemo(() => createThreads(props.comments() ?? []))
 
   return (
-    <Show when={threads().length} fallback={<p class="comment-empty">暂无评论</p>}>
+    <Show when={threads().length}>
       <div class="comment-list">
         <For each={threads()}>
           {(thread) => (
