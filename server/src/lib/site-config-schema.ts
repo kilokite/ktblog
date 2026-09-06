@@ -183,6 +183,19 @@ const DEFAULT_MESSAGES = {
   postNotFound: 'Post not found.',
 }
 
+export const DEFAULT_THEME_ACCENT = '#3a6bff'
+
+const THEME_ACCENT_HEX = /^#[0-9a-fA-F]{6}$/
+
+/** 是否为可写入 --accent 的 6 位 hex 主题色 */
+export function isThemeAccentHex(value: string): boolean {
+  return THEME_ACCENT_HEX.test(value)
+}
+
+const DEFAULT_THEME = {
+  accent: DEFAULT_THEME_ACCENT,
+}
+
 const DEFAULT_COMMENTS = {
   moderation: 'instant' as const,
 }
@@ -211,6 +224,7 @@ const DEFAULT_RENDER_UI = {
     profile: DEFAULT_PROFILE_PAGE,
   },
   messages: DEFAULT_MESSAGES,
+  theme: DEFAULT_THEME,
 }
 
 export const renderUiSchema = z.object({
@@ -255,6 +269,9 @@ export const renderUiSchema = z.object({
     noPosts: z.string().default('No posts yet.'),
     postNotFound: z.string().default('Post not found.'),
   }).default(DEFAULT_MESSAGES),
+  theme: z.object({
+    accent: z.string().regex(THEME_ACCENT_HEX).default(DEFAULT_THEME_ACCENT),
+  }).default(DEFAULT_THEME),
 }).default(DEFAULT_RENDER_UI)
 
 export const siteConfigSchema = z.object({

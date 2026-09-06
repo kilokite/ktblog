@@ -44,6 +44,18 @@
             <div class="text-caption text-medium-emphasis">用于浏览器标题与站点各处的默认署名</div>
           </div>
           <v-text-field v-model="form.siteName" label="站点名称" />
+
+          <v-divider class="my-4" />
+
+          <div class="section-header">
+            <div class="text-subtitle-2">主题色</div>
+            <div class="text-caption text-medium-emphasis">前台链接、激活态、未单独设色的分类/标签与评论发送按钮</div>
+          </div>
+          <ColorField
+            v-model="form.renderUi.theme.accent"
+            label="强调色"
+            hint="6 位十六进制，例如 #3a6bff"
+          />
         </v-window-item>
 
         <!-- 首页 Hero -->
@@ -489,20 +501,17 @@ const gradientPresetOptions: { label: string; value: GradientPreset }[] = [
   { label: 'MTF 柔和（蓝紫粉）', value: 'mtf-soft' },
 ]
 
-// 与 render/src/components/Footer.scss 中的 .footer-gradient-bar 各 preset 保持一致
-const gradientPresetCss: Record<GradientPreset, string> = {
-  rainbow:
-    'linear-gradient(90deg, #ff6b6b 0%, #ffd93d 18%, #6bcb77 36%, #3a6bff 54%, #0000af 72%, #9b59b6 90%, #ff6b6b 100%)',
-  accent:
-    'linear-gradient(90deg, rgba(58, 107, 255, 0.15) 0%, #3a6bff 50%, rgba(58, 107, 255, 0.15) 100%)',
-  sunset: 'linear-gradient(90deg, #ff9a5a 0%, #ff5e62 50%, #c86dd7 100%)',
-  ocean: 'linear-gradient(90deg, #36d1dc 0%, #3a6bff 60%, #0000af 100%)',
-  aurora:
-    'linear-gradient(90deg, #00c9a7 0%, #6bcb77 35%, #3a6bff 70%, #9b59b6 100%)',
-  candy: 'linear-gradient(90deg, #ff9ac1 0%, #ffd93d 50%, #7ed6df 100%)',
-  mtf: 'linear-gradient(90deg, #5bcefa 0%, #f5a9b8 25%, #ffffff 50%, #f5a9b8 75%, #5bcefa 100%)',
-  'mtf-soft':
-    'linear-gradient(90deg, #5bcefa 0%, #8fbdf9 30%, #c9b6f0 50%, #f0aed0 70%, #f5a9b8 100%)',
+const DEFAULT_THEME_ACCENT = '#3a6bff'
+const THEME_ACCENT_HEX = /^#[0-9a-fA-F]{6}$/
+
+/**
+ * 页脚「主题色」彩条预览，两端透明度跟随当前表单强调色。
+ * @param accent 主题色 hex
+ * @returns 与前台 Footer accent preset 一致的 CSS 渐变
+ */
+function accentGradientCss(accent: string) {
+  const color = THEME_ACCENT_HEX.test(accent) ? accent : DEFAULT_THEME_ACCENT
+  return `linear-gradient(90deg, color-mix(in srgb, ${color} 15%, transparent) 0%, ${color} 50%, color-mix(in srgb, ${color} 15%, transparent) 100%)`
 }
 
 function createDefaultForm() {
@@ -566,6 +575,9 @@ function createDefaultForm() {
         noPosts: '',
         postNotFound: '',
       },
+      theme: {
+        accent: DEFAULT_THEME_ACCENT,
+      },
     },
   }
 }
@@ -585,11 +597,32 @@ const saveResultColor = computed(() => {
 
 const form = ref(createDefaultForm())
 
+// 与 render/src/components/Footer.scss 中的 .footer-gradient-bar 各 preset 保持一致
+const gradientPresetCss = computed<Record<GradientPreset, string>>(() => ({
+  rainbow:
+    'linear-gradient(90deg, #ff6b6b 0%, #ffd93d 18%, #6bcb77 36%, #3a6bff 54%, #0000af 72%, #9b59b6 90%, #ff6b6b 100%)',
+  accent: accentGradientCss(form.value.renderUi.theme.accent),
+  sunset: 'linear-gradient(90deg, #ff9a5a 0%, #ff5e62 50%, #c86dd7 100%)',
+  ocean: 'linear-gradient(90deg, #36d1dc 0%, #3a6bff 60%, #0000af 100%)',
+  aurora:
+    'linear-gradient(90deg, #00c9a7 0%, #6bcb77 35%, #3a6bff 70%, #9b59b6 100%)',
+  candy: 'linear-gradient(90deg, #ff9ac1 0%, #ffd93d 50%, #7ed6df 100%)',
+  mtf: 'linear-gradient(90deg, #5bcefa 0%, #f5a9b8 25%, #ffffff 50%, #f5a9b8 75%, #5bcefa 100%)',
+  'mtf-soft':
+    'linear-gradient(90deg, #5bcefa 0%, #8fbdf9 30%, #c9b6f0 50%, #f0aed0 70%, #f5a9b8 100%)',
+}))
+
 onMounted(async () => {
   loading.value = true
   const res = await api['site-config'].$get()
   if (res.ok) {
-    form.value = await res.json()
+    const data = await res.json()
+    data.renderUi.theme = {
+      accent: THEME_ACCENT_HEX.test(data.renderUi.theme?.accent)
+        ? data.renderUi.theme.accent
+        : DEFAULT_THEME_ACCENT,
+    }
+    form.value = data
     loadFailed.value = false
   } else {
     loadFailed.value = true
@@ -610,6 +643,11 @@ async function save() {
   saving.value = true
   clearTimeout(saveResultTimer)
   saveResult.value = null
+  const accent = form.value.renderUi.theme?.accent ?? ''
+  const hex6 = accent.match(/^#([0-9a-fA-F]{6})(?:[0-9a-fA-F]{2})?$/)
+  form.value.renderUi.theme = {
+    accent: hex6 ? `#${hex6[1]}` : DEFAULT_THEME_ACCENT,
+  }
   const res = await api['site-config'].$put({ json: form.value })
   saving.value = false
   saveResult.value = res.ok ? 'ok' : 'fail'

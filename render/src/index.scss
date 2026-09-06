@@ -8,14 +8,14 @@
   --border: #e5e4e7;
   --code-bg: #f4f3ec;
   --accent: #3a6bff;
-  --accent-bg: rgba(58, 107, 255, 0.08);
-  --accent-border: rgba(58, 107, 255, 0.45);
+  --accent-bg: color-mix(in srgb, var(--accent) 8%, transparent);
+  --accent-border: color-mix(in srgb, var(--accent) 45%, transparent);
   --social-bg: rgba(244, 243, 236, 0.5);
   --shadow:
     rgba(0, 0, 0, 0.05) 0 10px 15px -3px, rgba(0, 0, 0, 0.02) 0 0px 20px;
 
-  --tag-color: #0000AF;
-  --tag-border: #0000AF;
+  --tag-color: var(--accent);
+  --tag-border: var(--accent);
   --title-color: #191C1E;
   --summary-color: #444651;
   --date-color: #757682;
@@ -76,6 +76,16 @@ html {
 
 body {
   margin: 0;
+}
+
+::selection {
+  background-color: color-mix(in srgb, var(--accent) 22%, transparent);
+  color: inherit;
+}
+
+::-moz-selection {
+  background-color: color-mix(in srgb, var(--accent) 22%, transparent);
+  color: inherit;
 }
 
 #root {

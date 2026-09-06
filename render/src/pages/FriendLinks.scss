@@ -80,7 +80,7 @@
     box-sizing: border-box;
     border: none;
     border-radius: 16px;
-    background: #1c64ff;
+    background: var(--accent);
     overflow: hidden;
     cursor: pointer;
     transition: gap var(--cta-duration) var(--cta-ease);

@@ -4,6 +4,7 @@ import type { Hono } from 'hono'
 import type { Context } from 'hono'
 import { solid_render, generateHydrationScript } from '@ktblog/render/server'
 import { getSiteConfig } from './lib/site-config.js'
+import { DEFAULT_THEME_ACCENT, isThemeAccentHex } from './lib/site-config-schema.js'
 import { inc, add } from './lib/stats.js'
 import { escapeHtml } from './lib/utils.js'
 
@@ -24,9 +25,17 @@ export function createRenderHandler(app: Hono) {
     inc('ssr_render')
     add('ssr_render_ms', elapsed)
     console.log(`render${c.req.url}: ${elapsed.toFixed(2)}ms`)
+    const accent = isThemeAccentHex(siteConfig.renderUi.theme.accent)
+      ? siteConfig.renderUi.theme.accent
+      : DEFAULT_THEME_ACCENT
+    const safeAccent = escapeHtml(accent)
     const page = template
+      .replace(/<html\b([^>]*)>/, `<html$1 style="--accent: ${safeAccent}">`)
       .replace(/<title>.*?<\/title>/, `<title>${escapeHtml(siteConfig.siteName)}</title>`)
-      .replace('</head>', `${generateHydrationScript()}</head>`)
+      .replace(
+        '</head>',
+        `<meta name="theme-color" content="${safeAccent}" />${generateHydrationScript()}</head>`,
+      )
       .replace('<div id="root"></div>', `<div id="root">${ssrHtml}</div>`)
     return c.html(page)
   }

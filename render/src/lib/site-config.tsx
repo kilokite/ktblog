@@ -1,12 +1,17 @@
 import {
   createContext,
+  createEffect,
   createResource,
   useContext,
   type Accessor,
   type JSX,
 } from 'solid-js'
+import { isServer } from 'solid-js/web'
 import type { SiteConfig } from '@server/lib/site-config-schema'
 import { useApi } from './api'
+
+const DEFAULT_THEME_ACCENT = '#3a6bff'
+const THEME_ACCENT_HEX = /^#[0-9a-fA-F]{6}$/
 
 function createEmptySiteConfig(): SiteConfig {
   return {
@@ -16,6 +21,7 @@ function createEmptySiteConfig(): SiteConfig {
     description: '',
     footerText: '',
     customHtml: '',
+    comments: { moderation: 'instant' },
     renderUi: {
       hero: { title: '', subtitle: '', backgroundUrl: '', accentText: '', accentColor: '' },
       nav: { brandLabel: '', links: [] },
@@ -37,8 +43,25 @@ function createEmptySiteConfig(): SiteConfig {
         profile: { backgroundUrl: '', description: '', content: [] },
       },
       messages: { noPosts: '', postNotFound: '' },
+      theme: { accent: DEFAULT_THEME_ACCENT },
     },
   }
+}
+
+/**
+ * 将站点主题色写入 document，驱动 --accent 及派生 token。
+ * @param accent 6 位 hex 主题色
+ */
+function applyThemeAccent(accent: string) {
+  if (isServer || !THEME_ACCENT_HEX.test(accent)) return
+  document.documentElement.style.setProperty('--accent', accent)
+  let meta = document.querySelector('meta[name="theme-color"]')
+  if (!meta) {
+    meta = document.createElement('meta')
+    meta.setAttribute('name', 'theme-color')
+    document.head.appendChild(meta)
+  }
+  meta.setAttribute('content', accent)
 }
 
 const SiteConfigContext = createContext<Accessor<SiteConfig>>()
@@ -68,6 +91,12 @@ export function SiteConfigProvider(props: {
     },
     { initialValue: props.initialConfig ?? empty },
   )
+
+  // 资源仍在加载时不要用占位默认色盖掉 SSR 已写入的 --accent
+  createEffect(() => {
+    if (siteConfig.loading) return
+    applyThemeAccent(siteConfig().renderUi.theme.accent)
+  })
 
   return (
     <SiteConfigContext.Provider value={siteConfig}>
