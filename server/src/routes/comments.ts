@@ -81,6 +81,24 @@ async function collectCommentTreeIds(rootId: string) {
   return ids
 }
 
+/**
+ * 收集若干楼层下已通过审核的全部回复 ID（含楼层自身）。
+ * @param rootIds 顶级评论 ID
+ */
+async function collectApprovedThreadIds(rootIds: string[]) {
+  const ids = [...rootIds]
+  let parentIds = rootIds
+  while (parentIds.length) {
+    const children = await prisma.comment.findMany({
+      where: { parentId: { in: parentIds }, status: CommentStatus.APPROVED },
+      select: { id: true },
+    })
+    parentIds = children.map((child) => child.id)
+    ids.push(...parentIds)
+  }
+  return ids
+}
+
 const comments = new Hono()
   .get('/manage', authMiddleware, async (c) => {
     const page = Math.max(1, Number(c.req.query('page') ?? 1))
@@ -111,15 +129,43 @@ const comments = new Hono()
   })
   .get(
     '/',
-    zValidator('query', z.object({ postId: z.string().min(1).max(25) })),
+    zValidator(
+      'query',
+      z.object({
+        postId: z.string().min(1).max(25),
+        page: z.coerce.number().int().min(1).default(1),
+        size: z.coerce.number().int().min(1).max(100).default(20),
+      }),
+    ),
     async (c) => {
-      const { postId } = c.req.valid('query')
-      const items = await prisma.comment.findMany({
-        where: { postId, status: CommentStatus.APPROVED },
-        select: publicCommentSelect,
-        orderBy: { createdAt: 'asc' },
-      })
-      return c.json({ comments: items.map(toPublicComment) })
+      const { postId, page, size } = c.req.valid('query')
+      const rootWhere = {
+        postId,
+        status: CommentStatus.APPROVED,
+        parentId: null,
+      }
+
+      const [roots, total] = await Promise.all([
+        prisma.comment.findMany({
+          where: rootWhere,
+          select: { id: true },
+          orderBy: { createdAt: 'desc' },
+          skip: (page - 1) * size,
+          take: size,
+        }),
+        prisma.comment.count({ where: rootWhere }),
+      ])
+
+      const rootIds = roots.map((root) => root.id)
+      const items = rootIds.length
+        ? await prisma.comment.findMany({
+            where: { id: { in: await collectApprovedThreadIds(rootIds) } },
+            select: publicCommentSelect,
+            orderBy: { createdAt: 'asc' },
+          })
+        : []
+
+      return c.json({ comments: items.map(toPublicComment), total, page, size })
     },
   )
   .post('/', zValidator('json', createCommentSchema), async (c) => {

@@ -9,11 +9,6 @@
   overflow: hidden;
   padding: 25px;
   gap: 15px;
-  transition: box-shadow 0.2s;
-
-  &:hover {
-    box-shadow: var(--shadow);
-  }
 
   &:has(.post-card-cover) {
     height: 270px;

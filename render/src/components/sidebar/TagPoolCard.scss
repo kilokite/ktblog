@@ -2,11 +2,6 @@
   background: var(--card-bg);
   border-radius: 17px;
   padding: 22px 24px;
-  transition: box-shadow 0.2s;
-
-  &:hover {
-    box-shadow: var(--shadow);
-  }
 
   .tag-pool-list {
     display: flex;

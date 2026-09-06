@@ -13,6 +13,7 @@ import { ExternalLink, MessageSquare, Send, X } from 'lucide-solid'
 import { useApi } from '../lib/api'
 import { gravatarUrl, hashEmailForGravatar } from '../lib/gravatar'
 import { ensureWebsiteHref, fmtCommentTime } from '../lib/utils'
+import Pagination from './Pagination'
 import './Loading.scss'
 import './CommentSection.scss'
 
@@ -32,6 +33,13 @@ type CommentItem = {
 type CommentThread = {
   root: CommentItem
   replies: CommentItem[]
+}
+
+type CommentsPage = {
+  comments: CommentItem[]
+  total: number
+  page: number
+  size: number
 }
 
 const PROFILE_STORAGE_KEY = 'ktblog-comment-profile'
@@ -198,36 +206,50 @@ function CommentRow(props: {
 
 /** 评论列表；必须在局部 Suspense 内挂载，避免 comments() 挂起文章页。 */
 function CommentList(props: {
-  comments: Resource<CommentItem[]>
+  comments: Resource<CommentsPage>
   onReply: (comment: CommentItem) => void
+  onPage: (page: number) => void
 }) {
-  const threads = createMemo(() => createThreads(props.comments() ?? []))
+  const page = () => props.comments()
+  const threads = createMemo(() => createThreads(page()?.comments ?? []))
 
   return (
-    <Show when={threads().length}>
-      <div class="comment-list">
-        <For each={threads()}>
-          {(thread) => (
-            <div class="comment-thread">
-              <CommentRow comment={thread.root} onReply={props.onReply} />
-              <Show when={thread.replies.length}>
-                <div class="comment-replies">
-                  <For each={thread.replies}>
-                    {(comment) => (
-                      <CommentRow
-                        comment={comment}
-                        reply
-                        rootId={thread.root.id}
-                        onReply={props.onReply}
-                      />
-                    )}
-                  </For>
-                </div>
-              </Show>
+    <Show when={page()}>
+      {(data) => (
+        <>
+          <Show when={threads().length}>
+            <div class="comment-list">
+              <For each={threads()}>
+                {(thread) => (
+                  <div class="comment-thread">
+                    <CommentRow comment={thread.root} onReply={props.onReply} />
+                    <Show when={thread.replies.length}>
+                      <div class="comment-replies">
+                        <For each={thread.replies}>
+                          {(comment) => (
+                            <CommentRow
+                              comment={comment}
+                              reply
+                              rootId={thread.root.id}
+                              onReply={props.onReply}
+                            />
+                          )}
+                        </For>
+                      </div>
+                    </Show>
+                  </div>
+                )}
+              </For>
             </div>
-          )}
-        </For>
-      </div>
+          </Show>
+          <Pagination
+            page={data().page}
+            total={data().total}
+            size={data().size}
+            onChange={props.onPage}
+          />
+        </>
+      )}
     </Show>
   )
 }
@@ -264,9 +286,11 @@ export default function CommentSection(props: { postId: string }) {
   const [invalid, setInvalid] = createSignal<Partial<Record<FieldKey, boolean>>>({})
   const [previewHash, setPreviewHash] = createSignal<string | null>(null)
   const [previewShown, setPreviewShown] = createSignal(false)
+  const [page, setPage] = createSignal(1)
   let formEl: HTMLFormElement | undefined
   let textareaEl: HTMLTextAreaElement | undefined
   let nameEl: HTMLInputElement | undefined
+  let sectionEl: HTMLElement | undefined
 
   function clearInvalid(field: FieldKey) {
     setInvalid((current) => {
@@ -315,13 +339,19 @@ export default function CommentSection(props: { postId: string }) {
   })
 
   const [comments, { refetch }] = createResource(
-    () => props.postId,
-    async (postId): Promise<CommentItem[]> => {
-      const res = await api.comments.$get({ query: { postId } })
-      if (!res.ok) return []
-      return (await res.json()).comments as CommentItem[]
+    () => ({ postId: props.postId, page: page() }),
+    async ({ postId, page }): Promise<CommentsPage> => {
+      const res = await api.comments.$get({ query: { postId, page: String(page) } })
+      if (!res.ok) return { comments: [], total: 0, page, size: 20 }
+      return res.json()
     },
   )
+
+  /** 切换评论页并滚回评论区顶部，避免停在上一页底部。 */
+  function goPage(next: number) {
+    setPage(next)
+    sectionEl?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
 
   function beginReply(comment: CommentItem) {
     setReplyTo(comment)
@@ -402,7 +432,8 @@ export default function CommentSection(props: { postId: string }) {
       setConfirming(false)
       setInvalid({})
       if (created.status === 'APPROVED') {
-        await refetch()
+        if (!parent && page() !== 1) setPage(1)
+        else await refetch()
         setMessage('')
       } else {
         setMessage('已提交，审核通过后显示')
@@ -412,7 +443,7 @@ export default function CommentSection(props: { postId: string }) {
   }
 
   return (
-    <section class="comment-section" aria-labelledby="comment-title">
+    <section class="comment-section" aria-labelledby="comment-title" ref={sectionEl}>
       <header class="comment-heading">
         <MessageSquare size={24} aria-hidden="true" />
         <h2 id="comment-title">评论</h2>
@@ -529,7 +560,7 @@ export default function CommentSection(props: { postId: string }) {
       </form>
 
       <Suspense fallback={<CommentSkeleton />}>
-        <CommentList comments={comments} onReply={beginReply} />
+        <CommentList comments={comments} onReply={beginReply} onPage={goPage} />
       </Suspense>
     </section>
   )

@@ -1,4 +1,4 @@
-import { createMemo, createResource, For, Suspense } from 'solid-js'
+import { createMemo, createResource, For, Show, Suspense } from 'solid-js'
 import { useLocation, useParams } from '@solidjs/router'
 import { Inbox } from 'lucide-solid'
 import { useApi } from '../lib/api'
@@ -6,6 +6,7 @@ import { useSiteConfig } from '../lib/site-config'
 import PostCard from '../components/PostCard'
 import Loading from '../components/Loading'
 import Sidebar from '../components/sidebar/Sidebar'
+import Pagination, { pageFromSearch, pageHref } from '../components/Pagination'
 import './PostList.scss'
 import './FilteredPostList.scss'
 
@@ -27,9 +28,10 @@ export default function FilteredPostList() {
         ? ('series' as const)
         : ('category' as const),
     slug: params.slug,
+    page: pageFromSearch(location.search),
   }))
 
-  const [data] = createResource(source, async ({ kind, slug }) => {
+  const [data] = createResource(source, async ({ kind, slug, page }) => {
     const listRes = kind === 'tag'
       ? await api.tags.$get()
       : kind === 'series'
@@ -44,11 +46,14 @@ export default function FilteredPostList() {
     }
 
     const res = await api.posts.$get({
-      query: kind === 'tag'
-        ? { tagId: entry.id }
-        : kind === 'series'
-          ? { seriesId: entry.id }
-          : { categoryId: entry.id },
+      query: {
+        page: String(page),
+        ...(kind === 'tag'
+          ? { tagId: entry.id }
+          : kind === 'series'
+            ? { seriesId: entry.id }
+            : { categoryId: entry.id }),
+      },
     })
     if (!res.ok) return null
     return { entry, ...(await res.json()) }
@@ -66,17 +71,36 @@ export default function FilteredPostList() {
       <section class="content-grid">
         <div class="posts-main">
           <Suspense fallback={<Loading />}>
-            <For
-              each={data()?.posts}
-              fallback={
-                <div class="posts-empty">
-                  <Inbox size={32} aria-hidden="true" />
-                  <p>{siteConfig().renderUi.messages.noPosts}</p>
-                </div>
-              }
-            >
-              {(post) => <PostCard post={post} />}
-            </For>
+            <Show when={data()}>
+              {(d) => (
+                <>
+                  <For
+                    each={d().posts}
+                    fallback={
+                      <div class="posts-empty">
+                        <Inbox size={32} aria-hidden="true" />
+                        <p>{siteConfig().renderUi.messages.noPosts}</p>
+                      </div>
+                    }
+                  >
+                    {(post) => <PostCard post={post} />}
+                  </For>
+                  <Pagination
+                    variant="card"
+                    page={d().page}
+                    total={d().total}
+                    size={d().size}
+                    hrefFor={(p) => pageHref(location.pathname, p)}
+                    onNavigate={() =>
+                      document.querySelector('.posts-main')?.scrollIntoView({
+                        behavior: 'smooth',
+                        block: 'start',
+                      })
+                    }
+                  />
+                </>
+              )}
+            </Show>
           </Suspense>
         </div>
         <Sidebar />

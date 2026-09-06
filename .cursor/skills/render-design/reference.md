@@ -18,7 +18,7 @@
 | `--accent-border` | `rgba(58, 107, 255, 0.45)` | 链接下划线、hover 描边 |
 | `--tag-color` | `#0000AF` | 分类 / 标签字色 |
 | `--code-bg` | `#f4f3ec` | 行内 code |
-| `--shadow` | `rgba(0,0,0,.05) 0 10px 15px -3px, rgba(0,0,0,.02) 0 0 20px` | 卡片 hover |
+| `--shadow` | `rgba(0,0,0,.05) 0 10px 15px -3px, rgba(0,0,0,.02) 0 0 20px` | 已不用；卡片 hover 不加阴影 |
 | `--social-bg` | `rgba(244, 243, 236, 0.5)` | 少用 |
 
 硬编码例外：点赞 `#ff6699`；NowPlaying / 导航白字 `#FBFBFB` / `#fff`；代码块 `#242424` + Catppuccin Mocha token；友链 / CTA 由站点配置或设计稿色驱动。
@@ -132,7 +132,7 @@ Hero 叠法（`App.scss`，导航 54px）：
 
 | 场景 | 值 |
 |------|----|
-| 卡片阴影、链接色 | 0.15–0.2s ease |
+| 链接色 | 0.15–0.2s ease |
 | Hero / 负 margin | 0.4s `cubic-bezier(0.4, 0, 0.2, 1)` |
 | 路由 `.fade` | 0.25s，进场 `translateY(10px)` |
 | Tooltip | 0.18s opacity + 上移 4px |

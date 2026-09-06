@@ -27,7 +27,7 @@ description: >-
 
 | 场景 | 用法 |
 |------|------|
-| 主站（列表、详情、归档、友链、筛选） | 白卡片 + `--bg` 浅灰底 + 蓝强调；hover 软阴影 |
+| 主站（列表、详情、归档、友链、筛选） | 白卡片 + `--bg` 浅灰底 + 蓝强调；hover 不加阴影 |
 | `/profile` | 全屏照片、白字、40px 圆角白卡片；不要把这套圆角/白字带回主站 |
 
 ## Token
@@ -68,11 +68,11 @@ description: >-
 
 ## 卡片（主站默认）
 
-白底、**16–17px** 圆角、无描边、padding **16–25px**。默认无阴影；`transition: box-shadow 0.2s`，hover 用 `var(--shadow)`。
+白底、**16–17px** 圆角、无描边、padding **16–25px**。默认无阴影，hover 也不加阴影。
 ，
 内嵌图 9–16px 圆角。封面卡（`PostCard`）高 270px、封面 269px。空状态也是同圆角白底，居中图标 + `--summary-color` 文案。
 
-例外：`LinkCard` / `NowPlayingCard` / 友链卡是彩色或封面底，不是白卡片，不要强行加 `--card-bg` 和 hover 阴影。
+例外：`LinkCard` / `NowPlayingCard` / 友链卡是彩色或封面底，不是白卡片，不要强行加 `--card-bg`。
 
 ## 排版层级
 
