@@ -1,12 +1,14 @@
 import { createSignal, onCleanup, onMount } from 'solid-js'
 import { A, useLocation } from '@solidjs/router'
 import { For } from 'solid-js'
-import { Sun } from 'lucide-solid'
+import { Moon, Sun } from 'lucide-solid'
+import { toggleScheme } from '../lib/color-scheme'
 import { useSiteConfig } from '../lib/site-config'
 import './NavBar.scss'
 
 const SCROLL_THRESHOLD = 8
 const COMPACT_SCROLL_DELTA = 200
+const ICON_OUT_MS = 160
 
 export default function NavBar() {
   const [scrolled, setScrolled] = createSignal(false)
@@ -14,6 +16,25 @@ export default function NavBar() {
   const location = useLocation()
   const siteConfig = useSiteConfig()
   const isPostPage = () => location.pathname.startsWith('/post/')
+  let toggleBtn: HTMLButtonElement | undefined
+  let iconTimer: ReturnType<typeof setTimeout> | undefined
+
+  /**
+   * 当前图标缩小消失后再换配色，新图标从缩小态回到原大小。
+   */
+  function onToggle() {
+    if (iconTimer) return
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      toggleScheme()
+      return
+    }
+    toggleBtn?.classList.add('is-leaving')
+    iconTimer = setTimeout(() => {
+      iconTimer = undefined
+      toggleScheme()
+      requestAnimationFrame(() => toggleBtn?.classList.remove('is-leaving'))
+    }, ICON_OUT_MS)
+  }
 
   onMount(() => {
     let lastY = window.scrollY
@@ -41,7 +62,10 @@ export default function NavBar() {
 
     onScroll()
     window.addEventListener('scroll', onScroll, { passive: true })
-    onCleanup(() => window.removeEventListener('scroll', onScroll))
+    onCleanup(() => {
+      window.removeEventListener('scroll', onScroll)
+      clearTimeout(iconTimer)
+    })
   })
 
   return (
@@ -59,7 +83,16 @@ export default function NavBar() {
         </For>
       </div>
       <div class="nav-actions">
-        <Sun size={24} aria-hidden="true" />
+        <button
+          ref={toggleBtn}
+          type="button"
+          class="theme-toggle"
+          aria-label="切换深色模式"
+          onClick={onToggle}
+        >
+          <Sun class="theme-toggle-sun" size={24} aria-hidden="true" />
+          <Moon class="theme-toggle-moon" size={24} aria-hidden="true" />
+        </button>
       </div>
     </nav>
   )

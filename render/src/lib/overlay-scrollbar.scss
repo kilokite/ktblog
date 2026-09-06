@@ -57,13 +57,13 @@
     top: 0;
     left: 0;
     border-radius: 999px;
-    background: rgba(0, 0, 0, 0.247);
+    background: color-mix(in srgb, var(--title-color) 25%, transparent);
     pointer-events: auto;
     touch-action: none;
     transition: background 0.15s ease;
-    
+
     &:hover {
-      background: rgba(0, 0, 0, 0.521); 
+      background: color-mix(in srgb, var(--title-color) 52%, transparent);
     }
   }
 

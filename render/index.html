@@ -12,6 +12,18 @@
         }
       }
     </style>
+    <script>
+      (function () {
+        try {
+          var s = localStorage.getItem('ktblog-color-scheme')
+          if (s !== 'light' && s !== 'dark') {
+            s = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+          }
+          document.documentElement.dataset.theme = s
+          document.documentElement.style.colorScheme = s
+        } catch (e) {}
+      })()
+    </script>
   </head>
   <body>
     <div id="root"></div>

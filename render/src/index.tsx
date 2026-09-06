@@ -6,6 +6,7 @@ import { ApiProvider } from './lib/api'
 import App from './App'
 import { SiteConfigProvider } from './lib/site-config'
 import { Routes } from './routes'
+import { initColorScheme } from './lib/color-scheme'
 import { initOverlayScrollbars } from './lib/overlay-scrollbar'
 
 const root = document.getElementById('root')!
@@ -28,4 +29,5 @@ if (root.childNodes.length > 0) {
   render(app, root)
 }
 
+initColorScheme()
 initOverlayScrollbars()

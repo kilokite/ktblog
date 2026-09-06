@@ -13,7 +13,7 @@
   background-image: linear-gradient(
     90deg,
     var(--border) 0%,
-    rgba(255, 255, 255, 0.45) 40%,
+    color-mix(in srgb, var(--card-bg) 70%, var(--border)) 40%,
     var(--border) 80%
   );
   background-size: 800px 100%;
