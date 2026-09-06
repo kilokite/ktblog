@@ -59,7 +59,7 @@
               </tr>
             </thead>
             <tbody>
-              <tr v-for="ns in namespaces" :key="ns.name">
+              <tr v-for="ns in paged" :key="ns.name">
                 <td>{{ ns.name }}</td>
                 <td>{{ ns.entries }}</td>
                 <td>
@@ -78,6 +78,10 @@
               </tr>
             </tbody>
           </v-table>
+
+          <div v-if="!loading && totalPages > 1" class="d-flex justify-center mt-4">
+            <v-pagination v-model="page" :length="totalPages" density="compact" />
+          </div>
         </v-window-item>
 
         <!-- 图床（阿里云 OSS） -->
@@ -139,11 +143,13 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
 import { toast } from 'vue-sonner'
+import { useClientPage } from '../composables/useClientPage'
 import { api } from '../server'
 
 const tab = ref('cache')
 
 const namespaces = ref<{ name: string; entries: number }[]>([])
+const { page, totalPages, paged } = useClientPage(namespaces)
 const loading = ref(true)
 
 const ossConfig = ref({

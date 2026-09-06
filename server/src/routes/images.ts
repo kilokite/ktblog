@@ -15,9 +15,8 @@ import {
 } from '../lib/image-bed.js'
 
 const listQuerySchema = z.object({
-  /** 上一页最后一条记录的 id，首页不传 */
-  cursor: z.string().optional(),
-  limit: z.coerce.number().int().min(1).max(100).default(30),
+  page: z.coerce.number().int().min(1).default(1),
+  size: z.coerce.number().int().min(1).max(100).default(20),
 })
 
 const presignBodySchema = z.object({
@@ -60,17 +59,21 @@ const images = new Hono()
     async (c) => c.json(await updateImageBedConfig(c.req.valid('json'))),
   )
   .get('/', zValidator('query', listQuerySchema), async (c) => {
-    const { cursor, limit } = c.req.valid('query')
+    const { page, size } = c.req.valid('query')
     const config = await getImageBedConfig()
-    const rows = await prisma.image.findMany({
-      take: limit + 1,
-      ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
-      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-    })
-    const items = rows.slice(0, limit)
+    const [rows, total] = await Promise.all([
+      prisma.image.findMany({
+        skip: (page - 1) * size,
+        take: size,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      }),
+      prisma.image.count(),
+    ])
     return c.json({
-      items: items.map((row) => withUrl(config, row)),
-      nextCursor: rows.length > limit ? items[items.length - 1]!.id : null,
+      items: rows.map((row) => withUrl(config, row)),
+      total,
+      page,
+      size,
     })
   })
   .post('/presign', zValidator('json', presignBodySchema), async (c) => {

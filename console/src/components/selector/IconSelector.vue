@@ -48,7 +48,7 @@
 
         <v-progress-linear v-if="loading" indeterminate />
 
-        <div v-else ref="gridEl" class="icon-grid-container" @scroll="onScroll">
+        <div v-else class="icon-grid-container">
           <div
             v-if="filteredGroups.length || visibleIcons.length"
             class="icon-grid"
@@ -108,10 +108,9 @@
           <div v-else class="text-center text-medium-emphasis py-6">
             {{ installedPacks.length ? '没有匹配的图标' : '还没有已安装的图标包' }}
           </div>
-          <div v-if="hasMore" class="text-center text-caption text-medium-emphasis py-2">
-            滚动加载更多（{{ visibleGroups.length + visibleIcons.length }} /
-            {{ filteredGroups.length + filteredIcons.length }}）
-          </div>
+        </div>
+        <div v-if="totalPages > 1" class="d-flex justify-center mt-3">
+          <v-pagination v-model="page" :length="totalPages" density="compact" />
         </div>
       </v-card-text>
 
@@ -142,8 +141,8 @@ const emit = defineEmits<{
 type IconSize = 'sm' | 'lg'
 type IconGroup = { name: string; icon: string | null; iconCount: number; size: IconSize }
 
-/** 每批渲染的图标数量 */
-const CHUNK_SIZE = 120
+/** 选择器网格每页数量 */
+const PAGE_SIZE = 60
 
 const installedPacks = ref<string[]>([])
 const currentPack = ref<string | null>(null)
@@ -157,8 +156,7 @@ const search = ref('')
 const color = ref('')
 const colorField = ref<{ flush: () => void } | null>(null)
 const loading = ref(false)
-const displayCount = ref(CHUNK_SIZE)
-const gridEl = ref<HTMLElement | null>(null)
+const page = ref(1)
 
 const filteredIcons = computed(() => {
   const q = (search.value ?? '').trim().toLowerCase()
@@ -172,29 +170,25 @@ const filteredGroups = computed(() => {
   return groups.value.filter((g) => g.name.toLowerCase().includes(q))
 })
 
-const visibleGroups = computed(() => filteredGroups.value.slice(0, displayCount.value))
+const totalItems = computed(() => filteredGroups.value.length + filteredIcons.value.length)
+const totalPages = computed(() => Math.max(1, Math.ceil(totalItems.value / PAGE_SIZE)))
 
-/** 分组占用当前批次的前面部分，图标只渲染剩余额度 */
-const visibleIcons = computed(() =>
-  filteredIcons.value.slice(0, Math.max(0, displayCount.value - filteredGroups.value.length)),
-)
+const visibleGroups = computed(() => {
+  const start = (page.value - 1) * PAGE_SIZE
+  return filteredGroups.value.slice(start, start + PAGE_SIZE)
+})
 
-const hasMore = computed(
-  () => filteredGroups.value.length + filteredIcons.value.length > displayCount.value,
-)
+/** 分组占当前页前面，图标从分组结束后接着排 */
+const visibleIcons = computed(() => {
+  const start = (page.value - 1) * PAGE_SIZE
+  const end = start + PAGE_SIZE
+  const groupCount = filteredGroups.value.length
+  if (end <= groupCount) return []
+  return filteredIcons.value.slice(Math.max(0, start - groupCount), end - groupCount)
+})
 
-/** 重置分批渲染进度并把列表滚回顶部 */
 function resetDisplay() {
-  displayCount.value = CHUNK_SIZE
-  gridEl.value?.scrollTo({ top: 0 })
-}
-
-function onScroll() {
-  const el = gridEl.value
-  if (!el || !hasMore.value) return
-  if (el.scrollTop + el.clientHeight >= el.scrollHeight - 100) {
-    displayCount.value += CHUNK_SIZE
-  }
+  page.value = 1
 }
 
 /** 校验并返回有效的 hex 颜色，非法输入返回空字符串 */
@@ -305,6 +299,9 @@ function select(file: string) {
 }
 
 watch(search, () => resetDisplay())
+watch(totalPages, (length) => {
+  if (page.value > length) page.value = length
+})
 
 watch(
   () => props.modelValue,

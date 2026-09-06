@@ -31,7 +31,7 @@
       </thead>
       <tbody>
         <tr
-          v-for="item in list"
+          v-for="item in paged"
           :key="item.id"
           :class="{ 'series-row': tab === 'series' }"
           @click="openSeries(item)"
@@ -60,6 +60,10 @@
         </tr>
       </tbody>
     </v-table>
+
+    <div v-if="!loading && totalPages > 1" class="d-flex justify-center mt-4">
+      <v-pagination v-model="page" :length="totalPages" density="compact" />
+    </div>
 
     <v-dialog v-model="dialog" max-width="420">
       <v-card :title="dialogTitle">
@@ -95,6 +99,7 @@ import { ref, computed, watch, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
 import ColorField from '../components/form/ColorField.vue'
+import { useClientPage } from '../composables/useClientPage'
 import { confirmDialog } from '../composables/useConfirm'
 import { api } from '../server'
 
@@ -110,6 +115,7 @@ type Item = {
 const router = useRouter()
 const tab = ref<'categories' | 'tags' | 'series'>('categories')
 const list = ref<Item[]>([])
+const { page, totalPages, paged } = useClientPage(list)
 const loading = ref(true)
 const dialog = ref(false)
 const saving = ref(false)
@@ -208,7 +214,10 @@ function openSeries(item: Item) {
   if (tab.value === 'series') router.push(`/series/${item.id}`)
 }
 
-watch(tab, load)
+watch(tab, () => {
+  page.value = 1
+  load()
+})
 onMounted(load)
 </script>
 

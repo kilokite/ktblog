@@ -34,7 +34,7 @@
         </tr>
       </thead>
       <draggable
-        v-model="list"
+        v-model="displayList"
         tag="tbody"
         item-key="id"
         :disabled="!sorting"
@@ -71,6 +71,10 @@
         </tr>
       </tbody>
     </v-table>
+
+    <div v-if="!loading && !sorting && totalPages > 1" class="d-flex justify-center mt-4">
+      <v-pagination v-model="page" :length="totalPages" density="compact" />
+    </div>
 
     <v-dialog v-model="dialog" max-width="960">
       <v-card :title="editing ? '编辑友链' : '新建友链'">
@@ -178,6 +182,7 @@ import { toast } from 'vue-sonner'
 import draggable from 'vuedraggable'
 import ColorField from '../components/form/ColorField.vue'
 import IconImageField from '../components/form/IconImageField.vue'
+import { useClientPage } from '../composables/useClientPage'
 import { confirmDialog } from '../composables/useConfirm'
 import { api, resolveAssetUrl } from '../server'
 
@@ -211,12 +216,22 @@ interface Item {
 }
 
 const list = ref<Item[]>([])
+const { page, totalPages, paged } = useClientPage(list)
 const loading = ref(true)
 const dialog = ref(false)
 const saving = ref(false)
 const editing = ref<Item | null>(null)
 const sorting = ref(false)
 const savingOrder = ref(false)
+
+/** 排序时展示完整列表以便跨页拖拽，平时只展示当前页 */
+const displayList = computed({
+  get: () => (sorting.value ? list.value : paged.value),
+  set: (next) => {
+    if (sorting.value) list.value = next
+    else paged.value = next
+  },
+})
 
 const emptyForm = () => ({
   name: '',

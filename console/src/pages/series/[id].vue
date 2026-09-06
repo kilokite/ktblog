@@ -36,14 +36,14 @@
           <th style="width: 80px">操作</th>
         </tr>
       </thead>
-      <draggable v-model="posts" tag="tbody" item-key="id" handle=".drag-handle">
+      <draggable v-model="paged" tag="tbody" item-key="id" handle=".drag-handle">
         <template #item="{ element: post, index }">
           <tr>
             <td>
               <v-icon class="drag-handle text-medium-emphasis" size="small">
                 mdi-drag-horizontal-variant
               </v-icon>
-              <span class="text-caption ml-1">{{ index + 1 }}</span>
+              <span class="text-caption ml-1">{{ (page - 1) * pageSize + index + 1 }}</span>
             </td>
             <td>
               <a class="post-link" @click.prevent="$router.push(`/posts/${post.id}`)">
@@ -77,6 +77,10 @@
       </tbody>
     </v-table>
 
+    <div v-if="!loading && totalPages > 1" class="d-flex justify-center mt-4">
+      <v-pagination v-model="page" :length="totalPages" density="compact" />
+    </div>
+
     <PostSelector
       v-model="selectorOpen"
       :exclude-ids="posts.map((post) => post.id)"
@@ -91,6 +95,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
 import draggable from 'vuedraggable'
 import PostSelector from '../../components/selector/PostSelector.vue'
+import { useClientPage } from '../../composables/useClientPage'
 import { confirmDialog } from '../../composables/useConfirm'
 import { api } from '../../server'
 
@@ -114,6 +119,7 @@ const router = useRouter()
 const seriesId = route.params.id as string
 const series = ref<SeriesDetail | null>(null)
 const posts = ref<SeriesPost[]>([])
+const { page, pageSize, totalPages, paged } = useClientPage(posts)
 const loading = ref(true)
 const savingOrder = ref(false)
 const selectorOpen = ref(false)

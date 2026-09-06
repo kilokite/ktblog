@@ -2,12 +2,8 @@
   <v-dialog :model-value="modelValue" max-width="720" @update:model-value="emit('update:modelValue', $event)">
     <v-card title="选择图片">
       <v-card-text>
-        <v-infinite-scroll
-          :key="reloadKey"
-          class="image-scroll"
-          empty-text="没有更多图片了"
-          @load="onLoad"
-        >
+        <v-progress-linear v-if="loading" indeterminate />
+        <div v-else class="image-scroll">
           <div class="image-grid">
             <button
               v-for="item in items"
@@ -20,15 +16,13 @@
               <img class="image-thumb" :src="thumbUrl(item.url)" :alt="item.filename" loading="lazy" />
             </button>
           </div>
-          <template #empty>
-            <div v-if="!items.length" class="text-center text-medium-emphasis py-8">
-              暂无图片，可点击左下角「上传图片」按钮上传
-            </div>
-            <div v-else class="text-center text-caption text-medium-emphasis py-4">
-              没有更多图片了
-            </div>
-          </template>
-        </v-infinite-scroll>
+          <div v-if="!items.length" class="text-center text-medium-emphasis py-8">
+            暂无图片，可点击左下角「上传图片」按钮上传
+          </div>
+        </div>
+        <div v-if="totalPages > 1" class="d-flex justify-center mt-3">
+          <v-pagination v-model="page" :length="totalPages" density="compact" @update:model-value="load" />
+        </div>
       </v-card-text>
 
       <v-card-actions>
@@ -57,6 +51,7 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
 import { toast } from 'vue-sonner'
+import { LIST_PAGE_SIZE } from '../../composables/useClientPage'
 import { api } from '../../server'
 import { uploadImage, type ImageItem } from '../../imageUpload'
 
@@ -72,9 +67,10 @@ const emit = defineEmits<{
 }>()
 
 const items = ref<ImageItem[]>([])
-const cursor = ref<string | null>(null)
-/** 每次打开弹窗时自增，强制重建 v-infinite-scroll 以重新拉取列表 */
-const reloadKey = ref(0)
+const page = ref(1)
+const size = LIST_PAGE_SIZE
+const totalPages = ref(0)
+const loading = ref(false)
 
 const fileInput = ref<HTMLInputElement | null>(null)
 const uploading = ref(false)
@@ -103,21 +99,21 @@ async function onFilesSelected(e: Event) {
   }
   if (uploaded.length === files.length) toast.success(`已上传 ${uploaded.length} 张图片`)
   else toast.warning(`${uploaded.length}/${files.length} 张上传成功`)
+  page.value = 1
+  await load()
 }
 
-/** v-infinite-scroll 的加载回调：按游标取下一页，到底后标记 empty */
-async function onLoad({ done }: { done: (status: 'ok' | 'empty' | 'error') => void }) {
+async function load() {
+  loading.value = true
   const res = await api.images.$get({
-    query: { cursor: cursor.value ?? undefined, limit: '30' },
+    query: { page: String(page.value), size: String(size) },
   })
-  if (!res.ok) {
-    done('error')
-    return
+  if (res.ok) {
+    const data = await res.json()
+    items.value = data.items as ImageItem[]
+    totalPages.value = Math.ceil(data.total / size)
   }
-  const data = await res.json()
-  items.value.push(...(data.items as ImageItem[]))
-  cursor.value = data.nextCursor
-  done(data.nextCursor ? 'ok' : 'empty')
+  loading.value = false
 }
 
 /**
@@ -139,9 +135,8 @@ watch(
   () => props.modelValue,
   (open) => {
     if (open) {
-      items.value = []
-      cursor.value = null
-      reloadKey.value++
+      page.value = 1
+      load()
     }
   },
 )

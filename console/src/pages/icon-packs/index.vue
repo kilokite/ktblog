@@ -19,7 +19,7 @@
         </tr>
       </thead>
       <tbody>
-        <tr v-for="pack in packs" :key="pack.name">
+        <tr v-for="pack in paged" :key="pack.name">
           <td>{{ pack.name }}</td>
           <td>
             <v-chip :color="pack.installed ? 'success' : 'default'" size="small" variant="tonal">
@@ -56,6 +56,10 @@
       </tbody>
     </v-table>
 
+    <div v-if="!loading && totalPages > 1" class="d-flex justify-center mt-4">
+      <v-pagination v-model="page" :length="totalPages" density="compact" />
+    </div>
+
     <IconSelector v-model="showSelector" :pack="previewPack" />
   </div>
 </template>
@@ -64,6 +68,7 @@
 import { ref, onMounted } from 'vue'
 import { toast } from 'vue-sonner'
 import IconSelector from '../../components/selector/IconSelector.vue'
+import { useClientPage } from '../../composables/useClientPage'
 import { confirmDialog } from '../../composables/useConfirm'
 import { api } from '../../server'
 
@@ -74,6 +79,7 @@ type PackItem = {
 }
 
 const packs = ref<PackItem[]>([])
+const { page, totalPages, paged } = useClientPage(packs)
 const loading = ref(true)
 const installing = ref<string | null>(null)
 
