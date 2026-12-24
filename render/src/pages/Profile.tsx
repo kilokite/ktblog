@@ -49,10 +49,12 @@ export default function Profile() {
             class="profile-info-avatar"
             style={{ 'background-image': `url(${siteConfig().avatarUrl})` }}
           />
-          <h1 class="profile-info-name">{siteConfig().nickname}</h1>
-          <div class="profile-info-desc">{siteConfig().renderUi.pages.profile.description}</div>
+          <div class="profile-info-meta">
+            <h1 class="profile-info-name">{siteConfig().nickname}</h1>
+            <div class="profile-info-desc">{siteConfig().renderUi.pages.profile.description}</div>
+          </div>
         </div>
-        <div class="profile-content no-overlay-scrollbar">
+        <div class="profile-content">
           <For each={siteConfig().renderUi.pages.profile.content}>
             {(block) => <ContentBlock block={block} />}
           </For>

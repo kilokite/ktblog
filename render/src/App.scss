@@ -160,11 +160,21 @@
 }
 
 .layout-profile {
-  height: 100vh;
-  overflow: hidden;
-
   .hero {
+    position: sticky;
+    top: 0;
     height: 100vh;
+    height: 100dvh;
+    z-index: 0;
+  }
+
+  .hero-overlay {
+    background: linear-gradient(
+      180deg,
+      rgba(0, 0, 0, 0.28) 0%,
+      rgba(0, 0, 0, 0.16) 45%,
+      rgba(0, 0, 0, 0.42) 100%
+    );
   }
 
   .hero-title {
@@ -175,13 +185,13 @@
 
   .page-content {
     margin-top: calc(-100vh + 54px);
-    height: calc(100vh - 54px);
-    overflow: hidden;
+    margin-top: calc(-100dvh + 54px);
   }
 
-  // profile 页固定视口高度，不展示页脚以免撑出滚动
   .site-footer {
-    display: none;
+    position: relative;
+    z-index: 1;
+    margin-top: 0;
   }
 
   @media (max-width: 1024px) {

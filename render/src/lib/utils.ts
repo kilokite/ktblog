@@ -43,6 +43,16 @@ export function fmtDate(raw: string) {
 }
 
 /**
+ * 将日期字符串格式化为中文社论风日期（如 `2026 年 9 月 6 日`）。
+ * @param raw ISO 日期字符串
+ * @returns 中文年月日文本
+ */
+export function fmtDateCN(raw: string) {
+  const d = new Date(raw)
+  return `${d.getFullYear()} 年 ${d.getMonth() + 1} 月 ${d.getDate()} 日`
+}
+
+/**
  * 评论时间：同年显示月日与时刻，跨年补上年份。
  * @param raw ISO 时间
  * @returns 如 `08/22 21:04` 或 `2025/08/22`

@@ -2,7 +2,7 @@
   "name": "@ktblog/server",
   "type": "module",
   "scripts": {
-    "dev": "tsx watch src/index.ts",
+    "dev": "node --import tsx --watch src/index.ts",
     "build": "tsc",
     "deploy": "prisma migrate deploy",
     "start": "node dist/index.js"
@@ -33,6 +33,7 @@
   "devDependencies": {
     "@types/adm-zip": "^0.5.8",
     "@types/ali-oss": "^6.23.3",
+    "@types/hast": "^3.0.5",
     "@types/mdast": "^4.0.4",
     "@types/node": "^20.11.17",
     "prisma": "^7.6.0",

@@ -1,11 +1,11 @@
 <template>
-  <div class="pa-4">
+  <div class="pa-4 profile-console-page">
     <div class="mb-4">
       <div class="text-h6">个人页</div>
       <div class="text-caption text-medium-emphasis">配置前台 /profile 页面的背景、简介与内容块</div>
     </div>
 
-    <v-btn :color="saveResultColor" :loading="saving" :disabled="loading || loadFailed" @click="save" style="position: fixed; right: 32px; bottom: 32px; z-index: 10">
+    <v-btn :color="saveResultColor" :loading="saving" :disabled="loading || loadFailed" class="save-fab" @click="save">
       <template #prepend>
         <v-icon v-if="saveResult === 'ok'">mdi-check</v-icon>
         <v-icon v-else-if="saveResult === 'fail'">mdi-close</v-icon>
@@ -81,19 +81,19 @@
                         <template #item="{ element: item, index: i }">
                           <div class="entry entry-row d-flex ga-2 py-2">
                             <v-icon class="entry-drag-handle text-medium-emphasis mt-2" size="small" style="cursor: grab">mdi-drag-vertical</v-icon>
-                            <div class="flex-grow-1">
-                              <div class="d-flex ga-2">
+                            <div class="flex-grow-1 min-w-0">
+                              <div class="field-row">
                                 <v-btn variant="outlined" class="symbol-btn" @click="openIconSelector(item)">
                                   <img v-if="symbolIconUrl(item.symbol)" :src="symbolIconUrl(item.symbol)!" alt="" />
                                   <span v-else-if="item.symbol">{{ item.symbol }}</span>
                                   <v-icon v-else class="text-medium-emphasis">mdi-emoticon-plus-outline</v-icon>
                                 </v-btn>
-                                <ColorField v-model="item.color" label="图标底色" density="compact" hide-details />
-                                <v-text-field v-model="item.title" label="标题" density="compact" hide-details class="entry-focus" />
+                                <ColorField v-model="item.color" label="图标底色" density="compact" hide-details class="field-color" />
+                                <v-text-field v-model="item.title" label="标题" density="compact" hide-details class="entry-focus field-grow" />
                               </div>
-                              <div class="d-flex ga-2 mt-2">
-                                <v-text-field v-model="item.description" label="描述" density="compact" hide-details />
-                                <v-text-field v-model="item.link" label="链接" density="compact" hide-details />
+                              <div class="field-row mt-2">
+                                <v-text-field v-model="item.description" label="描述" density="compact" hide-details class="field-grow" />
+                                <v-text-field v-model="item.link" label="链接" density="compact" hide-details class="field-grow" />
                               </div>
                               <IconImageField
                                 v-model="item.imageUrl"
@@ -115,16 +115,18 @@
                     <template v-else-if="block.type === 'tag-list'">
                       <draggable v-model="block.tags" item-key="_idx" handle=".entry-drag-handle">
                         <template #item="{ element: tag, index: i }">
-                          <div class="entry d-flex align-center ga-2 py-1">
-                            <v-icon class="entry-drag-handle text-medium-emphasis" size="small" style="cursor: grab">mdi-drag-vertical</v-icon>
-                            <v-btn variant="outlined" class="symbol-btn" @click="openIconSelector(tag)">
-                              <img v-if="symbolIconUrl(tag.symbol)" :src="symbolIconUrl(tag.symbol)!" alt="" />
-                              <span v-else-if="tag.symbol">{{ tag.symbol }}</span>
-                              <v-icon v-else class="text-medium-emphasis">mdi-emoticon-plus-outline</v-icon>
-                            </v-btn>
-                            <ColorField v-model="tag.color" label="颜色" density="compact" hide-details />
-                            <v-text-field v-model="tag.text" label="文字" density="compact" hide-details class="entry-focus" />
-                            <v-btn icon variant="text" size="small" @click="block.tags.splice(i, 1)">
+                          <div class="entry entry-row d-flex align-start ga-2 py-2">
+                            <v-icon class="entry-drag-handle text-medium-emphasis mt-2" size="small" style="cursor: grab">mdi-drag-vertical</v-icon>
+                            <div class="field-row flex-grow-1 min-w-0">
+                              <v-btn variant="outlined" class="symbol-btn" @click="openIconSelector(tag)">
+                                <img v-if="symbolIconUrl(tag.symbol)" :src="symbolIconUrl(tag.symbol)!" alt="" />
+                                <span v-else-if="tag.symbol">{{ tag.symbol }}</span>
+                                <v-icon v-else class="text-medium-emphasis">mdi-emoticon-plus-outline</v-icon>
+                              </v-btn>
+                              <ColorField v-model="tag.color" label="颜色" density="compact" hide-details class="field-color" />
+                              <v-text-field v-model="tag.text" label="文字" density="compact" hide-details class="entry-focus field-grow" />
+                            </div>
+                            <v-btn icon variant="text" size="small" class="mt-1" @click="block.tags.splice(i, 1)">
                               <v-icon size="small">mdi-delete-outline</v-icon>
                             </v-btn>
                           </div>
@@ -138,15 +140,15 @@
                         <template #item="{ element: col, index: i }">
                           <div class="entry entry-row d-flex ga-2 py-2">
                             <v-icon class="entry-drag-handle text-medium-emphasis mt-2" size="small" style="cursor: grab">mdi-drag-vertical</v-icon>
-                            <div class="flex-grow-1">
-                              <div class="d-flex ga-2">
-                                <v-text-field v-model="col.label" label="角标（如 128 篇文章）" density="compact" hide-details style="max-width: 200px" />
-                                <v-text-field v-model="col.title" label="标题" density="compact" hide-details class="entry-focus" />
+                            <div class="flex-grow-1 min-w-0">
+                              <div class="field-row">
+                                <v-text-field v-model="col.label" label="角标（如 128 篇文章）" density="compact" hide-details class="field-label" />
+                                <v-text-field v-model="col.title" label="标题" density="compact" hide-details class="entry-focus field-grow" />
                               </div>
                               <v-textarea v-model="col.description" label="描述" density="compact" hide-details rows="2" auto-grow class="mt-2" />
-                              <div class="d-flex ga-2 mt-2">
-                                <IconImageField v-model="col.imageUrl" label="封面图 URL" density="compact" hide-details />
-                                <v-text-field v-model="col.link" label="链接（暂未启用跳转）" density="compact" hide-details />
+                              <div class="field-row mt-2">
+                                <IconImageField v-model="col.imageUrl" label="封面图 URL" density="compact" hide-details class="field-grow" />
+                                <v-text-field v-model="col.link" label="链接（暂未启用跳转）" density="compact" hide-details class="field-grow" />
                               </div>
                             </div>
                             <v-btn icon variant="text" size="small" class="mt-1" @click="block.columns.splice(i, 1)">
@@ -402,8 +404,45 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 </script>
 
 <style scoped>
+.profile-console-page {
+  padding-bottom: 88px !important;
+}
+
+.save-fab {
+  position: fixed;
+  right: 32px;
+  bottom: 32px;
+  z-index: 10;
+}
+
 .section-header {
   margin-bottom: 12px;
+}
+
+.min-w-0 {
+  min-width: 0;
+}
+
+.field-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.field-grow {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.field-color {
+  flex: 0 1 170px;
+  min-width: 140px;
+}
+
+.field-label {
+  flex: 0 1 200px;
+  min-width: 150px;
 }
 
 .block-header {
@@ -428,11 +467,25 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
   height: 40px;
   min-width: 40px;
   padding: 0;
+  flex-shrink: 0;
 }
 
 .symbol-btn img {
   width: 24px;
   height: 24px;
   object-fit: contain;
+}
+
+@media (max-width: 600px) {
+  .save-fab {
+    right: 16px;
+    bottom: 16px;
+  }
+
+  .field-color,
+  .field-label,
+  .field-grow {
+    flex: 1 1 100%;
+  }
 }
 </style>
