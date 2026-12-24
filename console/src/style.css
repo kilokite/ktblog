@@ -1,19 +1,99 @@
 @import 'vuetify/styles';
 
-/*
-  进入和离开动画可以使用不同
-  持续时间和速度曲线。
-*/
-.slide-fade-enter-active {
-    transition: all 0.1s ease-out;
+/* 页面切换：轻快对称过渡 */
+.page-fade-enter-active,
+.page-fade-leave-active {
+  transition: opacity 0.14s ease, transform 0.14s ease;
+}
+
+.page-fade-enter-from {
+  opacity: 0;
+  transform: translateY(4px);
+}
+
+.page-fade-leave-to {
+  opacity: 0;
+  transform: translateY(-4px);
+}
+
+/* 后台统一页面容器与页头：铺满可用宽度，不限制 max-width */
+.console-page {
+  width: 100%;
+  padding: 20px 24px 32px;
+}
+
+.console-page--with-fab {
+  padding-bottom: 88px;
+}
+
+.console-page-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.console-page-title {
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.console-page-subtitle {
+  font-size: 0.8125rem;
+  opacity: 0.68;
+  margin-top: 2px;
+}
+
+/* 表格与页面融为一体，仅以分割线区分行 */
+.console-table {
+  background: transparent !important;
+}
+
+.console-table th {
+  white-space: nowrap;
+}
+
+.console-table tbody tr {
+  transition: background-color 0.12s ease;
+}
+
+.console-table tbody tr:hover {
+  background-color: rgba(var(--v-theme-on-surface), 0.04);
+}
+
+/* 弹窗底色略微抬升以区分背景，不依赖 1px 线框 */
+.v-overlay__content > .v-card {
+  background-color: rgb(var(--v-theme-surface-light)) !important;
+}
+
+/* 简洁的滚动条样式 */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(var(--v-theme-on-surface), 0.18);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(var(--v-theme-on-surface), 0.3);
+}
+
+@media (max-width: 768px) {
+  .console-page {
+    padding: 14px 14px 28px;
   }
-  
-  .slide-fade-leave-active {
-    /* transition: all 0.2s cubic-bezier(1, 0.5, 0.8, 1); */
+
+  .console-page--with-fab {
+    padding-bottom: 84px;
   }
-  
-  .slide-fade-enter-from,
-  .slide-fade-leave-to {
-    transform: translateX(20px);
-    opacity: 0;
-  }
+}

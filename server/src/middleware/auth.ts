@@ -14,7 +14,7 @@ export type AuthUser = {
 }
 
 type AuthEnv = {
-  Variables: { user: AuthUser }
+  Variables: { user: AuthUser; tokenHash: string }
 }
 
 export const authMiddleware = createMiddleware<AuthEnv>(async (c, next) => {
@@ -22,12 +22,14 @@ export const authMiddleware = createMiddleware<AuthEnv>(async (c, next) => {
   const token = header?.startsWith('Bearer ') ? header.slice(7) : undefined
   if (!token) return c.json({ error: 'unauthorized' }, 401)
 
+  const tokenHash = hashToken(token)
   const row = await prisma.authToken.findUnique({
-    where: { tokenHash: hashToken(token) },
+    where: { tokenHash },
     include: { user: { select: userPublicSelect } },
   })
   if (!row) return c.json({ error: 'unauthorized' }, 401)
 
   c.set('user', row.user)
+  c.set('tokenHash', tokenHash)
   await next()
 })
