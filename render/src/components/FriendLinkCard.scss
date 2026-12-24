@@ -112,7 +112,7 @@
   }
 
   &.style-solid .url-bar {
-    background: var(--fl-bar, rgba(255, 255, 255, 0.6));
+    background: var(--fl-bar, rgba(255, 255, 255, 0.24));
     color: #fff;
   }
 
@@ -127,6 +127,5 @@
     backdrop-filter: blur(8px);
     -webkit-backdrop-filter: blur(8px);
     color: #fff;
-    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
   }
 }

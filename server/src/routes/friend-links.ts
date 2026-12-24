@@ -54,6 +54,10 @@ function parseRow(row: FriendLinkRow) {
   return { ...rest, card: cardSchema.parse(card) }
 }
 
+const reorderBody = z.object({
+  ids: z.array(z.string().min(1)).min(1),
+})
+
 const friendLinks = new Hono()
   .get('/', async (c) => {
     const list = await prisma.friendLink.findMany({
@@ -67,6 +71,18 @@ const friendLinks = new Hono()
       data: { ...data, description: data.description || null },
     })
     return c.json(parseRow(link), 201)
+  })
+  .put('/reorder', authMiddleware, zValidator('json', reorderBody), async (c) => {
+    const { ids } = c.req.valid('json')
+    await prisma.$transaction(
+      ids.map((id, sortOrder) =>
+        prisma.friendLink.update({
+          where: { id },
+          data: { sortOrder },
+        }),
+      ),
+    )
+    return c.json({ success: true })
   })
   .put('/:id', authMiddleware, zValidator('json', body.partial()), async (c) => {
     const data = c.req.valid('json')
