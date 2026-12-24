@@ -1,10 +1,52 @@
 <template>
-  <v-dialog :model-value="modelValue" max-width="720" @update:model-value="emit('update:modelValue', $event)">
+  <v-dialog
+    :model-value="modelValue"
+    max-width="760"
+    @update:model-value="emit('update:modelValue', $event)"
+  >
     <v-card title="选择图片">
       <v-card-text>
+        <div class="d-flex align-center ga-2 mb-3">
+          <v-text-field
+            v-model="search"
+            placeholder="按文件名搜索…"
+            prepend-inner-icon="mdi-magnify"
+            density="compact"
+            hide-details
+            clearable
+          />
+          <v-btn
+            color="primary"
+            variant="tonal"
+            prepend-icon="mdi-upload"
+            :loading="uploading"
+            @click="fileInput?.click()"
+          >
+            上传
+          </v-btn>
+          <input
+            ref="fileInput"
+            type="file"
+            accept="image/*"
+            multiple
+            class="d-none"
+            @change="onFilesSelected"
+          />
+        </div>
+
+        <v-divider class="mb-3" />
+
         <v-progress-linear v-if="loading" indeterminate />
-        <div v-else class="image-scroll">
-          <div class="image-grid">
+
+        <div
+          v-else
+          class="image-scroll"
+          :class="{ 'image-scroll--drag': dragging }"
+          @dragover.prevent="dragging = true"
+          @dragleave.prevent="dragging = false"
+          @drop.prevent="onDrop"
+        >
+          <div v-if="items.length" class="image-grid">
             <button
               v-for="item in items"
               :key="item.id"
@@ -13,47 +55,43 @@
               :title="item.filename"
               @click="select(item)"
             >
-              <img class="image-thumb" :src="thumbUrl(item.url)" :alt="item.filename" loading="lazy" />
+              <img
+                class="image-thumb"
+                :src="thumbUrl(item.url, 320)"
+                :alt="item.filename"
+                loading="lazy"
+              />
+              <span class="image-caption">{{ item.filename }}</span>
             </button>
           </div>
-          <div v-if="!items.length" class="text-center text-medium-emphasis py-8">
-            暂无图片，可点击左下角「上传图片」按钮上传
+          <div v-else class="text-center text-medium-emphasis py-10 text-body-2">
+            {{ (search ?? '').trim() ? '没有匹配的图片' : '暂无图片，点击右上角上传或直接拖入图片' }}
           </div>
         </div>
+
         <div v-if="totalPages > 1" class="d-flex justify-center mt-3">
           <v-pagination v-model="page" :length="totalPages" density="compact" @update:model-value="load" />
         </div>
       </v-card-text>
 
+      <v-divider />
+
       <v-card-actions>
-        <v-btn
-          prepend-icon="mdi-upload"
-          :loading="uploading"
-          @click="fileInput?.click()"
-        >
-          上传图片
-        </v-btn>
-        <input
-          ref="fileInput"
-          type="file"
-          accept="image/*"
-          multiple
-          class="d-none"
-          @change="onFilesSelected"
-        />
+        <span class="text-caption text-medium-emphasis ml-2">支持直接拖拽图片到此区域上传</span>
         <v-spacer />
-        <v-btn @click="emit('update:modelValue', false)">取消</v-btn>
+        <v-btn variant="text" @click="emit('update:modelValue', false)">取消</v-btn>
       </v-card-actions>
     </v-card>
   </v-dialog>
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { onUnmounted, ref, watch } from 'vue'
 import { toast } from 'vue-sonner'
 import { LIST_PAGE_SIZE } from '../../composables/useClientPage'
-import { api } from '../../server'
 import { uploadImage, type ImageItem } from '../../imageUpload'
+import { thumbUrl } from '../../lib/format'
+import { api } from '../../server'
 
 export type { ImageItem }
 
@@ -67,63 +105,85 @@ const emit = defineEmits<{
 }>()
 
 const items = ref<ImageItem[]>([])
+const search = ref('')
 const page = ref(1)
 const size = LIST_PAGE_SIZE
 const totalPages = ref(0)
 const loading = ref(false)
+const dragging = ref(false)
 
 const fileInput = ref<HTMLInputElement | null>(null)
 const uploading = ref(false)
+let searchTimer: ReturnType<typeof setTimeout> | undefined
+let suppressSearchWatch = false
 
-async function onFilesSelected(e: Event) {
-  const input = e.target as HTMLInputElement
-  const files = Array.from(input.files ?? [])
-  input.value = ''
-  if (!files.length) return
-
+async function handleFiles(files: File[]) {
+  if (!files.length || uploading.value) return
   uploading.value = true
   const uploaded: ImageItem[] = []
+  let lastError = ''
+
   for (const file of files) {
-    const created = await uploadImage(file)
-    if (created) {
-      items.value.unshift(created)
-      uploaded.push(created)
+    const result = await uploadImage(file)
+    if (result.ok) {
+      items.value.unshift(result.item)
+      uploaded.push(result.item)
+    } else {
+      lastError = result.error
     }
   }
   uploading.value = false
 
-  // 只上传一张且成功时视为“选中它”，直接完成选择
   if (files.length === 1 && uploaded.length === 1) {
-    select(uploaded[0])
+    select(uploaded[0]!)
     return
   }
-  if (uploaded.length === files.length) toast.success(`已上传 ${uploaded.length} 张图片`)
-  else toast.warning(`${uploaded.length}/${files.length} 张上传成功`)
+  if (!uploaded.length) {
+    toast.error(lastError || '图片上传失败')
+    return
+  }
+  if (uploaded.length === files.length) {
+    toast.success(`已上传 ${uploaded.length} 张图片`)
+  } else {
+    toast.warning(`${uploaded.length}/${files.length} 张上传成功：${lastError}`)
+  }
   page.value = 1
   await load()
 }
 
-async function load() {
-  loading.value = true
-  const res = await api.images.$get({
-    query: { page: String(page.value), size: String(size) },
-  })
-  if (res.ok) {
-    const data = await res.json()
-    items.value = data.items as ImageItem[]
-    totalPages.value = Math.ceil(data.total / size)
-  }
-  loading.value = false
+function onFilesSelected(e: Event) {
+  const input = e.target as HTMLInputElement
+  const files = Array.from(input.files ?? [])
+  input.value = ''
+  handleFiles(files)
 }
 
-/**
- * 为列表展示拼接 OSS 图片处理参数，生成缩略图 URL。
- * @param url 原图对外访问地址
- * @returns 带 resize/format 参数的缩略图地址
- */
-function thumbUrl(url: string): string {
-  const sep = url.includes('?') ? '&' : '?'
-  return `${url}${sep}x-oss-process=image/resize,m_fill,w_320,h_320/format,webp`
+function onDrop(e: DragEvent) {
+  dragging.value = false
+  const files = Array.from(e.dataTransfer?.files ?? []).filter((f) =>
+    f.type.startsWith('image/'),
+  )
+  handleFiles(files)
+}
+
+async function load() {
+  loading.value = true
+  try {
+    const query: Record<string, string> = { page: String(page.value), size: String(size) }
+    const keyword = (search.value ?? '').trim()
+    if (keyword) query.search = keyword
+
+    const res = await api.images.$get({ query })
+    if (res.ok) {
+      const data = await res.json()
+      items.value = data.items as ImageItem[]
+      totalPages.value = Math.ceil(data.total / size)
+    }
+  } catch {
+    toast.error('图片列表加载失败')
+  } finally {
+    loading.value = false
+  }
 }
 
 function select(item: ImageItem) {
@@ -135,17 +195,39 @@ watch(
   () => props.modelValue,
   (open) => {
     if (open) {
+      clearTimeout(searchTimer)
+      suppressSearchWatch = true
+      search.value = ''
+      suppressSearchWatch = false
       page.value = 1
       load()
     }
   },
 )
+
+watch(search, () => {
+  if (suppressSearchWatch || !props.modelValue) return
+  clearTimeout(searchTimer)
+  searchTimer = setTimeout(() => {
+    page.value = 1
+    load()
+  }, 260)
+})
+
+onUnmounted(() => clearTimeout(searchTimer))
 </script>
 
 <style scoped>
 .image-scroll {
   max-height: 420px;
   overflow-y: auto;
+  border-radius: 6px;
+  transition: outline-color 0.15s;
+}
+
+.image-scroll--drag {
+  outline: 2px dashed rgb(var(--v-theme-primary));
+  outline-offset: 2px;
 }
 
 .image-grid {
@@ -161,7 +243,9 @@ watch(
   aspect-ratio: 1;
   overflow: hidden;
   cursor: pointer;
-  background: rgba(0, 0, 0, 0.04);
+  background: rgba(var(--v-theme-on-surface), 0.03);
+  border: 0;
+  padding: 0;
   border-right: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
   border-bottom: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
 }
@@ -176,5 +260,25 @@ watch(
   object-fit: cover;
   display: block;
   transition: transform 0.15s;
+}
+
+.image-caption {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 4px 6px;
+  font-size: 11px;
+  color: #fff;
+  background: linear-gradient(transparent, rgba(0, 0, 0, 0.72));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.image-cell:hover .image-caption {
+  opacity: 1;
 }
 </style>

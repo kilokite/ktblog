@@ -17,6 +17,11 @@ import {
 const listQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   size: z.coerce.number().int().min(1).max(100).default(20),
+  search: z.string().trim().optional(),
+})
+
+const batchDeleteSchema = z.object({
+  ids: z.array(z.string().min(1)).min(1),
 })
 
 const presignBodySchema = z.object({
@@ -59,15 +64,17 @@ const images = new Hono()
     async (c) => c.json(await updateImageBedConfig(c.req.valid('json'))),
   )
   .get('/', zValidator('query', listQuerySchema), async (c) => {
-    const { page, size } = c.req.valid('query')
+    const { page, size, search } = c.req.valid('query')
     const config = await getImageBedConfig()
+    const where = search ? { filename: { contains: search } } : {}
     const [rows, total] = await Promise.all([
       prisma.image.findMany({
+        where,
         skip: (page - 1) * size,
         take: size,
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       }),
-      prisma.image.count(),
+      prisma.image.count({ where }),
     ])
     return c.json({
       items: rows.map((row) => withUrl(config, row)),
@@ -79,7 +86,7 @@ const images = new Hono()
   .post('/presign', zValidator('json', presignBodySchema), async (c) => {
     const config = await getImageBedConfig()
     if (!isImageBedConfigured(config)) {
-      return c.json({ error: 'image bed not configured' }, 400)
+      return c.json({ error: '尚未配置 OSS 图床，请先在「后台设置 → 图床」中完成配置' }, 400)
     }
 
     const { filename, mimeType } = c.req.valid('json')
@@ -92,6 +99,28 @@ const images = new Hono()
       data: { key, filename, mimeType, size, width, height },
     })
     return c.json(withUrl(config, image), 201)
+  })
+  .delete('/batch', zValidator('json', batchDeleteSchema), async (c) => {
+    const { ids } = c.req.valid('json')
+    const targets = await prisma.image.findMany({ where: { id: { in: ids } } })
+    if (!targets.length) return c.json({ count: 0 })
+
+    const config = await getImageBedConfig()
+    if (isImageBedConfigured(config)) {
+      const client = createOssClient(config)
+      await Promise.allSettled(
+        targets.map((img) =>
+          client.delete(img.key).catch((err) => {
+            console.warn(`failed to delete oss object ${img.key}:`, err)
+          }),
+        ),
+      )
+    }
+
+    const result = await prisma.image.deleteMany({
+      where: { id: { in: targets.map((img) => img.id) } },
+    })
+    return c.json({ count: result.count })
   })
   .delete('/:id', async (c) => {
     const image = await prisma.image.findUnique({

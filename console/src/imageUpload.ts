@@ -1,4 +1,5 @@
 import { api } from './server'
+import { extractErrorMessage } from './lib/format'
 
 /** 图床图片记录（与 server 端 image 表字段一致） */
 export interface ImageItem {
@@ -12,6 +13,10 @@ export interface ImageItem {
   createdAt: string
   url: string
 }
+
+export type UploadImageResult =
+  | { ok: true; item: ImageItem }
+  | { ok: false; error: string }
 
 /**
  * 读取图片文件的像素尺寸。
@@ -35,35 +40,57 @@ function measureImage(file: File): Promise<{ width: number; height: number } | n
 }
 
 /**
- * 上传单个文件：向后端取签名 URL → 直传 OSS → 回后端登记记录。
+ * 上传单个图片文件：获取预签名 URL → 直传 OSS → 回写图片记录。
  * @param file 待上传的图片文件
- * @returns 登记成功的图片记录，任一步失败返回 null
+ * @returns 上传结果，包含成功后的图片记录或明确的失败原因
  */
-export async function uploadImage(file: File): Promise<ImageItem | null> {
-  const presignRes = await api.images.presign.$post({
-    json: { filename: file.name, mimeType: file.type },
-  })
-  if (!presignRes.ok) return null
-  const { key, uploadUrl } = await presignRes.json()
+export async function uploadImage(file: File): Promise<UploadImageResult> {
+  if (!file.type.startsWith('image/')) {
+    return { ok: false, error: `「${file.name}」不是有效的图片文件` }
+  }
 
-  const putRes = await fetch(uploadUrl, {
-    method: 'PUT',
-    headers: { 'Content-Type': file.type },
-    body: file,
-  })
-  if (!putRes.ok) return null
+  try {
+    const presignRes = await api.images.presign.$post({
+      json: { filename: file.name, mimeType: file.type },
+    })
+    if (!presignRes.ok) {
+      const msg = await extractErrorMessage(presignRes, '获取上传签名失败')
+      return { ok: false, error: msg }
+    }
+    const { key, uploadUrl } = await presignRes.json()
 
-  const dims = await measureImage(file)
-  const completeRes = await api.images.$post({
-    json: {
-      key,
-      filename: file.name,
-      mimeType: file.type,
-      size: file.size,
-      width: dims?.width ?? null,
-      height: dims?.height ?? null,
-    },
-  })
-  if (!completeRes.ok) return null
-  return (await completeRes.json()) as ImageItem
+    let putRes: Response
+    try {
+      putRes = await fetch(uploadUrl, {
+        method: 'PUT',
+        headers: { 'Content-Type': file.type },
+        body: file,
+      })
+    } catch {
+      return { ok: false, error: '直传 OSS 失败，请检查网络或 Bucket 跨域（CORS）配置' }
+    }
+    if (!putRes.ok) {
+      return { ok: false, error: `OSS 返回错误（HTTP ${putRes.status}）` }
+    }
+
+    const dims = await measureImage(file)
+    const completeRes = await api.images.$post({
+      json: {
+        key,
+        filename: file.name,
+        mimeType: file.type,
+        size: file.size,
+        width: dims?.width ?? null,
+        height: dims?.height ?? null,
+      },
+    })
+    if (!completeRes.ok) {
+      const msg = await extractErrorMessage(completeRes, '登记图片记录失败')
+      return { ok: false, error: msg }
+    }
+
+    return { ok: true, item: (await completeRes.json()) as ImageItem }
+  } catch {
+    return { ok: false, error: '上传过程发生网络错误' }
+  }
 }
