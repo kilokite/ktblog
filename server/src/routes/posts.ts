@@ -7,11 +7,11 @@ import { authMiddleware } from '../middleware/auth.js'
 import { userPublicSelect } from '../lib/select.js'
 
 const createSchema = z.object({
-  title: z.string().min(1),
-  slug: z.string().min(1).max(180),
+  title: z.string().trim().min(1),
+  slug: z.string().trim().min(1).max(180),
   content: z.string(),
-  summary: z.string().optional(),
-  coverUrl: z.string().optional(),
+  summary: z.string().nullable().optional(),
+  coverUrl: z.string().nullable().optional(),
   published: z.boolean().optional(),
   categoryId: z.string().nullable().optional(),
   seriesId: z.string().nullable().optional(),
@@ -20,6 +20,22 @@ const createSchema = z.object({
 })
 
 const updateSchema = createSchema.partial()
+
+/** 将可选字符串字段中的空串规范为 null，以便编辑时可清空已有值 */
+function normalizeNullableText(value: string | null | undefined) {
+  if (value === undefined) return undefined
+  const trimmed = value?.trim() ?? ''
+  return trimmed ? trimmed : null
+}
+
+function isUniqueViolation(err: unknown): boolean {
+  return (
+    typeof err === 'object' &&
+    err !== null &&
+    'code' in err &&
+    (err as { code?: string }).code === 'P2002'
+  )
+}
 
 /** 点赞 / 浏览接口的访客标识（客户端生成并持久化的 UUID） */
 const visitorIdSchema = z.string().uuid()
@@ -51,9 +67,11 @@ const listSelect = {
   published: true,
   publishedAt: true,
   createdAt: true,
+  updatedAt: true,
   viewCount: true,
   author: { select: userPublicSelect },
   category: true,
+  series: { select: { id: true, title: true } },
   tags: { select: { tag: true } },
 }
 
@@ -112,18 +130,39 @@ const posts = new Hono()
     const page = Math.max(1, Number(c.req.query('page') ?? 1))
     const size = Math.min(100, Math.max(1, Number(c.req.query('size') ?? 20)))
     const pub = c.req.query('published')
-    const search = c.req.query('search')
+    const search = c.req.query('search')?.trim()
+    const categoryId = c.req.query('categoryId') || undefined
+    const tagId = c.req.query('tagId') || undefined
+    const seriesId = c.req.query('seriesId') || undefined
+    const sort = c.req.query('sort') ?? 'updatedAt'
 
     const where = {
       ...(pub !== undefined && { published: pub === 'true' }),
-      ...(search && { title: { contains: search } }),
+      ...(categoryId && { categoryId }),
+      ...(tagId && { tags: { some: { tagId } } }),
+      ...(seriesId && { seriesId }),
+      ...(search && {
+        OR: [
+          { title: { contains: search } },
+          { slug: { contains: search } },
+        ],
+      }),
     }
+
+    const orderBy =
+      sort === 'viewCount'
+        ? ({ viewCount: 'desc' } as const)
+        : sort === 'createdAt'
+          ? ({ createdAt: 'desc' } as const)
+          : sort === 'publishedAt'
+            ? ([{ publishedAt: 'desc' }, { createdAt: 'desc' }] as const)
+            : ({ updatedAt: 'desc' } as const)
 
     const [posts, total] = await Promise.all([
       prisma.post.findMany({
         where,
         select: listSelect,
-        orderBy: { createdAt: 'desc' },
+        orderBy: orderBy as never,
         skip: (page - 1) * size,
         take: size,
       }),
@@ -259,54 +298,76 @@ const posts = new Hono()
     },
   )
   .post('/', authMiddleware, zValidator('json', createSchema), async (c) => {
-    const { tagIds, ...fields } = c.req.valid('json')
+    const { tagIds, summary, coverUrl, ...fields } = c.req.valid('json')
     const user = c.get('user')
 
-    const post = await prisma.post.create({
-      data: {
-        ...fields,
-        authorId: user.id,
-        publishedAt: fields.published ? new Date() : undefined,
-        tags: tagIds?.length
-          ? { createMany: { data: tagIds.map((tagId) => ({ tagId })) } }
-          : undefined,
-      },
-      include: postInclude,
-    })
-
-    return c.json(post, 201)
+    try {
+      const post = await prisma.post.create({
+        data: {
+          ...fields,
+          summary: normalizeNullableText(summary) ?? null,
+          coverUrl: normalizeNullableText(coverUrl) ?? null,
+          authorId: user.id,
+          publishedAt: fields.published ? new Date() : undefined,
+          tags: tagIds?.length
+            ? { createMany: { data: tagIds.map((tagId) => ({ tagId })) } }
+            : undefined,
+        },
+        include: postInclude,
+      })
+      return c.json(post, 201)
+    } catch (err) {
+      if (isUniqueViolation(err)) {
+        return c.json({ error: '文章 Slug 已存在，请更换后再保存' }, 409)
+      }
+      throw err
+    }
   })
   .put('/:id', authMiddleware, zValidator('json', updateSchema), async (c) => {
     const id = c.req.param('id')
-    const { tagIds, ...fields } = c.req.valid('json')
+    const { tagIds, summary, coverUrl, ...fields } = c.req.valid('json')
 
-    const post = await prisma.$transaction(async (tx) => {
-      let publishedAt: Date | undefined
-      if (fields.published === true) {
-        const existing = await tx.post.findUnique({
-          where: { id },
-          select: { published: true },
-        })
-        if (existing && !existing.published) publishedAt = new Date()
-      }
-
-      if (tagIds) {
-        await tx.postTag.deleteMany({ where: { postId: id } })
-        if (tagIds.length) {
-          await tx.postTag.createMany({
-            data: tagIds.map((tagId) => ({ postId: id, tagId })),
+    try {
+      const post = await prisma.$transaction(async (tx) => {
+        let publishedAt: Date | undefined
+        if (fields.published === true) {
+          const existing = await tx.post.findUnique({
+            where: { id },
+            select: { published: true, publishedAt: true },
           })
+          if (existing && !existing.published && !existing.publishedAt) {
+            publishedAt = new Date()
+          }
         }
-      }
 
-      return tx.post.update({
-        where: { id },
-        data: { ...fields, publishedAt },
-        include: postInclude,
+        if (tagIds) {
+          await tx.postTag.deleteMany({ where: { postId: id } })
+          if (tagIds.length) {
+            await tx.postTag.createMany({
+              data: tagIds.map((tagId) => ({ postId: id, tagId })),
+            })
+          }
+        }
+
+        return tx.post.update({
+          where: { id },
+          data: {
+            ...fields,
+            ...(summary !== undefined && { summary: normalizeNullableText(summary) }),
+            ...(coverUrl !== undefined && { coverUrl: normalizeNullableText(coverUrl) }),
+            publishedAt,
+          },
+          include: postInclude,
+        })
       })
-    })
 
-    return c.json(post)
+      return c.json(post)
+    } catch (err) {
+      if (isUniqueViolation(err)) {
+        return c.json({ error: '文章 Slug 已存在，请更换后再保存' }, 409)
+      }
+      throw err
+    }
   })
   .delete('/:id', authMiddleware, async (c) => {
     await prisma.post.delete({ where: { id: c.req.param('id') } })

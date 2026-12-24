@@ -1,51 +1,152 @@
 <template>
   <div class="editor-page">
-    <!-- 顶栏：仿 Gutenberg，左侧返回与状态，右侧保存与设置开关 -->
+    <!-- 顶栏：返回、状态、实时保存提示与独立操作按钮 -->
     <div class="editor-topbar">
-      <v-btn icon="mdi-arrow-left" variant="text" density="comfortable" @click="$router.push('/posts')" />
+      <v-tooltip text="返回文章列表" location="bottom">
+        <template #activator="{ props: tip }">
+          <v-btn
+            v-bind="tip"
+            icon="mdi-arrow-left"
+            variant="text"
+            density="comfortable"
+            @click="router.push('/posts')"
+          />
+        </template>
+      </v-tooltip>
+
       <div class="topbar-info">
-        <span class="topbar-title">{{ isNew ? '新建文章' : '编辑文章' }}</span>
         <v-chip
-          :color="form.published ? 'success' : 'default'"
+          :color="form.published ? 'success' : undefined"
           size="x-small"
           variant="tonal"
           label
         >
           {{ form.published ? '已发布' : '草稿' }}
         </v-chip>
+
+        <span class="text-caption text-medium-emphasis d-none d-sm-inline save-status">
+          <template v-if="saving">正在保存…</template>
+          <template v-else-if="isDirty">
+            <span class="dirty-dot" />有未保存更改
+          </template>
+          <template v-else-if="lastSavedAt">已保存 {{ lastSavedAt }}</template>
+          <template v-else>{{ isNew ? '新文章' : '已同步' }}</template>
+        </span>
       </div>
 
       <v-spacer />
 
-      <v-btn
-        color="primary"
-        variant="flat"
-        size="small"
-        :loading="saving"
-        @click="save"
-      >
-        {{ saveLabel }}
-      </v-btn>
-      <v-btn
-        icon="mdi-dock-right"
-        variant="text"
-        density="comfortable"
-        :color="sidebarOpen ? 'primary' : undefined"
-        @click="sidebarOpen = !sidebarOpen"
-      />
+      <v-tooltip v-if="!isNew && form.published && form.slug" text="在前台查看这篇文章" location="bottom">
+        <template #activator="{ props: tip }">
+          <v-btn
+            v-bind="tip"
+            icon="mdi-open-in-new"
+            variant="text"
+            size="small"
+            :href="frontUrl(`/posts/${form.slug}`)"
+            target="_blank"
+            rel="noopener noreferrer"
+          />
+        </template>
+      </v-tooltip>
+
+      <template v-if="!form.published">
+        <v-tooltip text="快捷键 Ctrl+S" location="bottom">
+          <template #activator="{ props: tip }">
+            <v-btn
+              v-bind="tip"
+              variant="tonal"
+              size="small"
+              :loading="saving && saveAction === 'draft'"
+              :disabled="saving || loading"
+              @click="save(false)"
+            >
+              保存草稿
+            </v-btn>
+          </template>
+        </v-tooltip>
+        <v-btn
+          color="primary"
+          variant="flat"
+          size="small"
+          :loading="saving && saveAction === 'publish'"
+          :disabled="saving || loading"
+          @click="save(true)"
+        >
+          发布
+        </v-btn>
+      </template>
+
+      <template v-else>
+        <v-btn
+          variant="text"
+          size="small"
+          :disabled="saving || loading"
+          @click="unpublish"
+        >
+          转为草稿
+        </v-btn>
+        <v-tooltip text="快捷键 Ctrl+S" location="bottom">
+          <template #activator="{ props: tip }">
+            <v-btn
+              v-bind="tip"
+              color="primary"
+              variant="flat"
+              size="small"
+              :loading="saving"
+              :disabled="saving || loading"
+              @click="save(true)"
+            >
+              更新
+            </v-btn>
+          </template>
+        </v-tooltip>
+      </template>
+
+      <v-tooltip :text="sidebarOpen ? '收起文章设置' : '展开文章设置'" location="bottom">
+        <template #activator="{ props: tip }">
+          <v-btn
+            v-bind="tip"
+            icon="mdi-dock-right"
+            variant="text"
+            density="comfortable"
+            :color="sidebarOpen ? 'primary' : undefined"
+            @click="sidebarOpen = !sidebarOpen"
+          />
+        </template>
+      </v-tooltip>
     </div>
 
     <v-divider />
 
+    <!-- 本地自动草稿恢复提示 -->
+    <v-alert
+      v-if="recoverableDraft"
+      type="info"
+      variant="tonal"
+      density="compact"
+      class="rounded-0"
+    >
+      <div class="d-flex align-center justify-space-between flex-wrap ga-2">
+        <span class="text-body-2">
+          检测到 {{ formatRelativeTime(recoverableDraft.savedAt) }} 的本地未提交草稿，是否恢复？
+        </span>
+        <div class="d-flex ga-2">
+          <v-btn size="x-small" variant="text" @click="discardRecovery">忽略</v-btn>
+          <v-btn size="x-small" color="primary" variant="flat" @click="applyRecovery">恢复草稿</v-btn>
+        </div>
+      </div>
+    </v-alert>
+
     <v-progress-linear v-if="loading" indeterminate />
 
     <div v-else class="editor-body">
-      <!-- 画布：居中内容列 -->
+      <!-- 画布 -->
       <div class="editor-canvas">
         <div class="canvas-inner">
           <v-text-field
             v-model="form.title"
-            placeholder="添加标题"
+            placeholder="输入文章标题…"
             variant="plain"
             hide-details
             class="editor-title"
@@ -56,9 +157,10 @@
             <template v-if="!slugEditing">
               <span
                 class="text-caption text-medium-emphasis slug-display"
+                title="点击修改文章 Slug"
                 @click="slugEditing = true"
               >
-                /{{ form.slug || '...' }}
+                /posts/{{ form.slug || 'post-slug' }}
                 <v-icon size="12" class="ml-1">mdi-pencil-outline</v-icon>
               </span>
             </template>
@@ -68,7 +170,7 @@
               variant="underlined"
               density="compact"
               hide-details
-              prefix="/"
+              prefix="/posts/"
               placeholder="post-slug"
               class="slug-input"
               autofocus
@@ -85,13 +187,13 @@
             :preview-theme="editorTheme"
             :code-theme="editorTheme === 'dark' ? 'atom' : 'github'"
             :toolbars="toolbars"
-            placeholder="开始写作..."
+            placeholder="开始写作…"
             class="md-editor-host"
             @onUploadImg="onUploadImg"
-            @onSave="save"
+            @onSave="onEditorSave"
           >
             <template #defToolbars>
-              <NormalToolbar title="图库" @onClick="openGallery">
+              <NormalToolbar title="从图库插入图片" @onClick="openGallery">
                 <template #trigger>
                   <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
                     <path
@@ -106,7 +208,7 @@
         </div>
       </div>
 
-      <!-- 设置面板：分割线分区的手风琴 -->
+      <!-- 文章设置侧栏（分割线分区） -->
       <transition name="panel-slide">
         <aside v-if="sidebarOpen" class="settings-panel">
           <div class="panel-head">
@@ -115,7 +217,6 @@
               icon="mdi-close"
               variant="text"
               size="x-small"
-              class="panel-close"
               @click="sidebarOpen = false"
             />
           </div>
@@ -129,33 +230,16 @@
             variant="accordion"
             class="panel-sections"
           >
-            <v-expansion-panel value="status">
-              <v-expansion-panel-title class="section-title">状态与可见性</v-expansion-panel-title>
-              <v-expansion-panel-text>
-                <div class="d-flex align-center">
-                  <span class="text-body-2 text-medium-emphasis">发布</span>
-                  <v-spacer />
-                  <v-switch
-                    v-model="form.published"
-                    color="primary"
-                    hide-details
-                    density="compact"
-                    class="flex-grow-0"
-                  />
-                </div>
-              </v-expansion-panel-text>
-            </v-expansion-panel>
-
             <v-expansion-panel value="summary">
               <v-expansion-panel-title class="section-title">摘要</v-expansion-panel-title>
               <v-expansion-panel-text>
                 <v-textarea
                   v-model="form.summary"
-                  placeholder="简短描述..."
-                  variant="outlined"
+                  placeholder="展示在文章列表页的简短介绍（留空自动回退）…"
                   density="compact"
                   rows="3"
-                  hide-details
+                  counter="512"
+                  persistent-counter
                 />
               </v-expansion-panel-text>
             </v-expansion-panel>
@@ -202,7 +286,7 @@
                   v-if="coverPreviewUrl"
                   :src="coverPreviewUrl"
                   class="mt-2 rounded"
-                  max-height="140"
+                  max-height="148"
                   cover
                 />
               </v-expansion-panel-text>
@@ -224,7 +308,7 @@
                 <v-text-field
                   v-if="form.seriesId"
                   v-model.number="form.seriesOrder"
-                  label="系列内排序"
+                  label="系列内排序（越小越靠前）"
                   type="number"
                   hide-details
                   density="compact"
@@ -243,7 +327,7 @@
       :persistent="pasteUploading"
       @update:model-value="onPasteDialogChange"
     >
-      <v-card title="上传图片">
+      <v-card title="上传并插入图片">
         <v-card-text>
           <div class="paste-preview-grid" :class="{ 'paste-preview-grid--single': pastePreviews.length === 1 }">
             <figure v-for="item in pastePreviews" :key="item.url" class="paste-preview-item">
@@ -252,28 +336,29 @@
             </figure>
           </div>
         </v-card-text>
-          <v-card-actions>
-            <v-btn
-              variant="text"
-              prepend-icon="mdi-image-multiple-outline"
-              :disabled="pasteUploading"
-              @click="openGallery"
-            >
-              从图库选择
-            </v-btn>
-            <v-spacer />
-            <v-btn variant="text" :disabled="pasteUploading" @click="onPasteDialogChange(false)">取消</v-btn>
-            <v-btn color="primary" :loading="pasteUploading" @click="confirmPasteUpload">上传</v-btn>
-          </v-card-actions>
-        </v-card>
-      </v-dialog>
+        <v-divider />
+        <v-card-actions>
+          <v-btn
+            variant="text"
+            prepend-icon="mdi-image-multiple-outline"
+            :disabled="pasteUploading"
+            @click="openGallery"
+          >
+            改从图库选择
+          </v-btn>
+          <v-spacer />
+          <v-btn variant="text" :disabled="pasteUploading" @click="onPasteDialogChange(false)">取消</v-btn>
+          <v-btn color="primary" variant="flat" :loading="pasteUploading" @click="confirmPasteUpload">上传并插入</v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
 
-      <ImageSelector v-model="galleryOpen" @select="onGallerySelect" />
-    </div>
-  </template>
+    <ImageSelector v-model="galleryOpen" @select="onGallerySelect" />
+  </div>
+</template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
 import { useTheme } from 'vuetify'
@@ -282,11 +367,31 @@ import 'md-editor-v3/lib/style.css'
 import IconImageField from '../../components/form/IconImageField.vue'
 import ImageSelector, { type ImageItem } from '../../components/selector/ImageSelector.vue'
 import { confirmDialog } from '../../composables/useConfirm'
+import { useUnsavedGuard } from '../../composables/useUnsavedGuard'
 import { uploadImage } from '../../imageUpload'
+import { extractErrorMessage, formatRelativeTime, frontUrl, toSlug } from '../../lib/format'
 import { api, resolveAssetUrl } from '../../server'
 
 type TaxonomyItem = { id: string; name: string; slug: string }
 type SeriesItem = { id: string; title: string; slug: string }
+
+interface PostForm {
+  title: string
+  slug: string
+  content: string
+  summary: string
+  coverUrl: string
+  categoryId: string | null
+  tagIds: string[]
+  seriesId: string | null
+  seriesOrder: number | undefined
+  published: boolean
+}
+
+interface LocalDraftPayload {
+  savedAt: string
+  form: PostForm
+}
 
 const route = useRoute()
 const router = useRouter()
@@ -294,11 +399,8 @@ const theme = useTheme()
 
 const id = computed(() => route.params.id as string)
 const isNew = computed(() => id.value === 'new')
+const draftKey = computed(() => `ktblog_post_draft_${id.value}`)
 const editorTheme = computed(() => (theme.global.current.value.dark ? 'dark' : 'light'))
-const saveLabel = computed(() => {
-  if (isNew.value) return form.value.published ? '发布' : '保存草稿'
-  return '更新'
-})
 
 const toolbars: ToolbarNames[] = [
   'bold',
@@ -326,54 +428,88 @@ const toolbars: ToolbarNames[] = [
   'fullscreen',
 ]
 
+function createEmptyForm(): PostForm {
+  return {
+    title: '',
+    slug: '',
+    content: '',
+    summary: '',
+    coverUrl: '',
+    categoryId: null,
+    tagIds: [],
+    seriesId: null,
+    seriesOrder: undefined,
+    published: false,
+  }
+}
+
 const loading = ref(false)
 const saving = ref(false)
+const saveAction = ref<'draft' | 'publish'>('draft')
+const lastSavedAt = ref('')
 const slugEditing = ref(false)
 const slugManual = ref(false)
 const sidebarOpen = ref(window.innerWidth >= 1200)
-const openSections = ref(['status', 'taxonomy'])
+const openSections = ref(['summary', 'taxonomy', 'cover'])
 
 const categories = ref<TaxonomyItem[]>([])
 const tags = ref<TaxonomyItem[]>([])
 const seriesList = ref<SeriesItem[]>([])
+const form = ref<PostForm>(createEmptyForm())
+const savedSnapshot = ref(JSON.stringify(createEmptyForm()))
+const recoverableDraft = ref<LocalDraftPayload | null>(null)
 
-const form = ref({
-  title: '',
-  slug: '',
-  content: '',
-  summary: '',
-  coverUrl: '',
-  categoryId: null as string | null,
-  tagIds: [] as string[],
-  seriesId: null as string | null,
-  seriesOrder: undefined as number | undefined,
-  published: false,
-})
-
+const isDirty = computed(() => JSON.stringify(form.value) !== savedSnapshot.value)
 const coverPreviewUrl = computed(() => resolveAssetUrl(form.value.coverUrl))
 
-function toSlug(text: string): string {
-  return text
-    .toLowerCase()
-    .trim()
-    .replace(/[\s_]+/g, '-')
-    .replace(/[^\w\u4e00-\u9fff-]/g, '')
-    .replace(/-+/g, '-')
-    .replace(/^-|-$/g, '')
-}
+useUnsavedGuard(isDirty, '这篇文章有尚未保存的更改，确定要离开编辑器吗？')
 
 let slugTimer: ReturnType<typeof setTimeout> | undefined
+let draftTimer: ReturnType<typeof setTimeout> | undefined
+
 function onTitleChange() {
   if (slugManual.value) return
   clearTimeout(slugTimer)
   slugTimer = setTimeout(() => {
     form.value.slug = toSlug(form.value.title)
-  }, 500)
+  }, 350)
 }
 
 function onSlugBlur() {
   slugEditing.value = false
+  if (form.value.slug.trim()) {
+    form.value.slug = toSlug(form.value.slug)
+    slugManual.value = true
+  }
+}
+
+function readLocalDraft(key: string): LocalDraftPayload | null {
+  try {
+    const raw = localStorage.getItem(key)
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as LocalDraftPayload
+    if (parsed && parsed.form && typeof parsed.savedAt === 'string') return parsed
+  } catch {
+    // 忽略损坏的本地缓存
+  }
+  return null
+}
+
+function clearLocalDraft(key = draftKey.value) {
+  localStorage.removeItem(key)
+}
+
+function applyRecovery() {
+  if (!recoverableDraft.value) return
+  form.value = { ...createEmptyForm(), ...recoverableDraft.value.form }
   if (form.value.slug) slugManual.value = true
+  recoverableDraft.value = null
+  toast.success('已恢复本地草稿')
+}
+
+function discardRecovery() {
+  clearLocalDraft()
+  recoverableDraft.value = null
 }
 
 type EditorImgInsert = { url: string; alt: string; title: string }
@@ -443,51 +579,75 @@ function onGallerySelect(image: ImageItem) {
   insertEditorImages([{ url, alt: image.filename, title: image.filename }])
 }
 
-/** 确认上传：全部失败时保留弹窗；有成功项则关闭并插入 Markdown */
+/** 确认上传：全部失败时保留弹窗并提示原因；有成功项则关闭并插入 Markdown */
 async function confirmPasteUpload() {
   if (pasteUploading.value || !pastePreviews.value.length) return
   pasteUploading.value = true
   const results: EditorImgInsert[] = []
+  let lastError = ''
+
   for (const item of pastePreviews.value) {
-    const uploaded = await uploadImage(item.file)
-    if (!uploaded) {
-      toast.error(`「${item.file.name}」上传失败`)
+    const res = await uploadImage(item.file)
+    if (!res.ok) {
+      lastError = res.error
+      toast.error(`「${item.file.name}」上传失败：${res.error}`)
       continue
     }
-    const url = resolveAssetUrl(uploaded.url) ?? uploaded.url
+    const url = resolveAssetUrl(res.item.url) ?? res.item.url
     results.push({ url, alt: item.file.name, title: item.file.name })
   }
   pasteUploading.value = false
   if (!results.length) {
-    toast.error('上传失败')
+    if (!lastError) toast.error('上传失败')
     return
   }
   insertEditorImages(results)
 }
 
 async function loadTaxonomies() {
-  const [catRes, tagRes, seriesRes] = await Promise.all([
-    api.categories.$get(),
-    api.tags.$get(),
-    api.series.$get(),
-  ])
-  if (catRes.ok) categories.value = await catRes.json() as TaxonomyItem[]
-  if (tagRes.ok) tags.value = await tagRes.json() as TaxonomyItem[]
-  if (seriesRes.ok) seriesList.value = await seriesRes.json() as SeriesItem[]
+  try {
+    const [catRes, tagRes, seriesRes] = await Promise.all([
+      api.categories.$get(),
+      api.tags.$get(),
+      api.series.$get(),
+    ])
+    if (catRes.ok) categories.value = (await catRes.json()) as TaxonomyItem[]
+    if (tagRes.ok) tags.value = (await tagRes.json()) as TaxonomyItem[]
+    if (seriesRes.ok) seriesList.value = (await seriesRes.json()) as SeriesItem[]
+  } catch {
+    toast.error('分类与标签列表加载失败')
+  }
 }
 
-onMounted(async () => {
+async function loadPost() {
   const taxonomyPromise = loadTaxonomies()
+  recoverableDraft.value = null
+  lastSavedAt.value = ''
 
-  if (!isNew.value) {
-    loading.value = true
+  if (isNew.value) {
+    const empty = createEmptyForm()
+    form.value = empty
+    savedSnapshot.value = JSON.stringify(empty)
+    slugManual.value = false
+    const draft = readLocalDraft(draftKey.value)
+    if (draft && (draft.form.title || draft.form.content)) {
+      recoverableDraft.value = draft
+    }
+    await taxonomyPromise
+    loading.value = false
+    return
+  }
+
+  loading.value = true
+  try {
     const res = await api.posts.manage[':id'].$get({ param: { id: id.value } })
     if (!res.ok) {
+      toast.error(await extractErrorMessage(res, '文章不存在或加载失败'))
       router.push('/posts')
       return
     }
     const post = await res.json()
-    form.value = {
+    const loaded: PostForm = {
       title: post.title,
       slug: post.slug,
       content: post.content,
@@ -499,98 +659,219 @@ onMounted(async () => {
       seriesOrder: post.seriesOrder ?? undefined,
       published: post.published,
     }
+    form.value = loaded
+    savedSnapshot.value = JSON.stringify(loaded)
     slugManual.value = true
+
+    const draft = readLocalDraft(draftKey.value)
+    if (draft && JSON.stringify(draft.form) !== savedSnapshot.value) {
+      recoverableDraft.value = draft
+    }
+  } catch {
+    toast.error('网络异常，文章加载失败')
+  } finally {
+    await taxonomyPromise
+    loading.value = false
+  }
+}
+
+function nowTimeString() {
+  return new Date().toLocaleTimeString('zh-CN', {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  })
+}
+
+/**
+ * 原地保存文章（不踢回列表页）。新建首次保存后将路由无感替换为真实 ID。
+ * @param targetPublished 目标发布状态
+ */
+async function save(targetPublished: boolean) {
+  if (saving.value || loading.value) return
+
+  const title = form.value.title.trim()
+  if (!title) {
+    toast.error('请先填写文章标题')
+    return
   }
 
-  await taxonomyPromise
-  loading.value = false
+  let slug = form.value.slug.trim()
+  if (!slug) {
+    slug = toSlug(title)
+    form.value.slug = slug
+  }
+  if (!slug) {
+    toast.error('请填写有效的文章 Slug')
+    slugEditing.value = true
+    return
+  }
+
+  saveAction.value = targetPublished ? 'publish' : 'draft'
+  saving.value = true
+
+  const body = {
+    title,
+    slug,
+    content: form.value.content,
+    summary: form.value.summary,
+    coverUrl: form.value.coverUrl,
+    categoryId: form.value.categoryId,
+    seriesId: form.value.seriesId,
+    seriesOrder: form.value.seriesId ? (form.value.seriesOrder ?? null) : null,
+    published: targetPublished,
+    tagIds: form.value.tagIds,
+  }
+
+  const prevDraftKey = draftKey.value
+  try {
+    if (isNew.value) {
+      const res = await api.posts.$post({ json: body })
+      if (!res.ok) {
+        toast.error(await extractErrorMessage(res, '保存失败'))
+        return
+      }
+      const created = await res.json()
+      form.value.title = title
+      form.value.slug = slug
+      form.value.published = targetPublished
+      savedSnapshot.value = JSON.stringify(form.value)
+      lastSavedAt.value = nowTimeString()
+      clearLocalDraft(prevDraftKey)
+      recoverableDraft.value = null
+      slugManual.value = true
+      toast.success(targetPublished ? '文章已发布' : '草稿已保存')
+      await router.replace(`/posts/${created.id}`)
+    } else {
+      const res = await api.posts[':id'].$put({ param: { id: id.value }, json: body })
+      if (!res.ok) {
+        toast.error(await extractErrorMessage(res, '更新失败'))
+        return
+      }
+      form.value.title = title
+      form.value.slug = slug
+      form.value.published = targetPublished
+      savedSnapshot.value = JSON.stringify(form.value)
+      lastSavedAt.value = nowTimeString()
+      clearLocalDraft(prevDraftKey)
+      recoverableDraft.value = null
+      toast.success(targetPublished ? '文章已保存' : '已保存为草稿')
+    }
+  } catch {
+    toast.error('网络异常，保存失败')
+  } finally {
+    saving.value = false
+  }
+}
+
+async function unpublish() {
+  const ok = await confirmDialog({
+    title: '转为草稿',
+    message: '转为草稿后文章将从前台隐藏，随时可以重新发布。',
+    confirmText: '转为草稿',
+    confirmColor: 'warning',
+  })
+  if (!ok) return
+  await save(false)
+}
+
+function onEditorSave() {
+  save(form.value.published)
+}
+
+function onGlobalKeydown(e: KeyboardEvent) {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+    e.preventDefault()
+    save(form.value.published)
+  }
+}
+
+// 自动将未保存的编辑内容暂存到 localStorage，防止误刷新丢失
+watch(
+  form,
+  () => {
+    if (loading.value) return
+    clearTimeout(draftTimer)
+    draftTimer = setTimeout(() => {
+      if (!isDirty.value) {
+        clearLocalDraft()
+        return
+      }
+      const payload: LocalDraftPayload = {
+        savedAt: new Date().toISOString(),
+        form: form.value,
+      }
+      try {
+        localStorage.setItem(draftKey.value, JSON.stringify(payload))
+      } catch {
+        // 忽略本地存储配额不足
+      }
+    }, 800)
+  },
+  { deep: true },
+)
+
+watch(
+  id,
+  (nextId, prevId) => {
+    // 刚由新建无缝替换为真实 ID 时无需重复拉取
+    if (prevId === 'new' && nextId !== 'new' && !isDirty.value && form.value.title) {
+      return
+    }
+    loadPost()
+  },
+)
+
+onMounted(() => {
+  loadPost()
+  window.addEventListener('keydown', onGlobalKeydown)
 })
 
 onUnmounted(() => {
   clearTimeout(slugTimer)
+  clearTimeout(draftTimer)
   clearPasteState()
+  window.removeEventListener('keydown', onGlobalKeydown)
 })
-
-async function save() {
-  if (saving.value) return
-
-  if (!form.value.published) {
-    const publish = await confirmDialog({
-      title: '是否发布',
-      message: '要将这篇文章发布到前台吗？选择「仅保存草稿」则不会对外可见。',
-      confirmText: '发布',
-      cancelText: '仅保存草稿',
-    })
-    if (publish) form.value.published = true
-  }
-
-  saving.value = true
-  const body = {
-    title: form.value.title,
-    slug: form.value.slug,
-    content: form.value.content,
-    summary: form.value.summary || undefined,
-    coverUrl: form.value.coverUrl || undefined,
-    categoryId: form.value.categoryId,
-    seriesId: form.value.seriesId,
-    seriesOrder: form.value.seriesId ? form.value.seriesOrder : null,
-    published: form.value.published,
-    tagIds: form.value.tagIds,
-  }
-
-  let ok: boolean
-  if (isNew.value) {
-    const res = await api.posts.$post({ json: body })
-    ok = res.ok
-  } else {
-    const res = await api.posts[':id'].$put({ param: { id: id.value }, json: body })
-    ok = res.ok
-  }
-
-  saving.value = false
-  if (ok) {
-    toast.success(isNew.value ? (form.value.published ? '文章已发布' : '草稿已保存') : '文章已更新')
-    router.push('/posts')
-  } else {
-    toast.error('保存失败')
-  }
-}
 </script>
 
 <style scoped>
 .editor-page {
   display: flex;
   flex-direction: column;
-  /* 抵消外层 .main 的 10px 内边距，占满可视区域 */
-  margin: -10px;
-  height: calc(100vh - var(--v-layout-top, 64px));
+  height: calc(100vh - var(--v-layout-top, 56px));
   overflow: hidden;
 }
 
-/* ---- 顶栏 ---- */
 .editor-topbar {
   flex-shrink: 0;
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 8px 16px;
+  padding: 6px 16px;
   background: rgb(var(--v-theme-background));
 }
 
 .topbar-info {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   min-width: 0;
 }
 
-.topbar-title {
-  font-size: 0.95rem;
-  font-weight: 500;
-  white-space: nowrap;
+.save-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 
-/* ---- 主体 ---- */
+.dirty-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: rgb(var(--v-theme-warning));
+}
+
 .editor-body {
   display: flex;
   flex: 1;
@@ -603,7 +884,7 @@ async function save() {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  padding: 12px 16px 16px;
+  padding: 12px 20px 16px;
 }
 
 .canvas-inner {
@@ -614,13 +895,12 @@ async function save() {
   width: 100%;
 }
 
-/* 大标题：仿 Gutenberg 的无边框输入；v-input 默认 flex:1 会抢高度，必须锁死 */
 .editor-title {
   flex: 0 0 auto;
 }
 
 .editor-title :deep(input) {
-  font-size: 2.1rem;
+  font-size: 1.95rem;
   font-weight: 600;
   line-height: 1.3;
   padding-top: 0;
@@ -634,7 +914,7 @@ async function save() {
 .slug-row {
   flex: 0 0 auto;
   min-height: 28px;
-  margin: 4px 0 20px;
+  margin: 4px 0 14px;
 }
 
 .slug-display {
@@ -646,15 +926,17 @@ async function save() {
   padding: 2px 6px;
   transition: background-color 0.15s;
 }
+
 .slug-display:hover {
   background-color: rgba(var(--v-theme-on-surface), 0.08);
 }
 
 .slug-input {
-  max-width: 320px;
+  max-width: 360px;
 }
+
 .slug-input :deep(input) {
-  font-size: 0.8rem;
+  font-size: 0.82rem;
 }
 
 .md-editor-host {
@@ -666,7 +948,7 @@ async function save() {
 
 .md-editor-host :deep(.md-editor) {
   height: 100%;
-  border: 1px solid rgba(var(--v-theme-on-surface), 0.12);
+  border: none;
 }
 
 .paste-preview-grid {
@@ -688,7 +970,7 @@ async function save() {
   width: 100%;
   max-height: 360px;
   object-fit: contain;
-  background: rgba(0, 0, 0, 0.06);
+  background: rgba(var(--v-theme-on-surface), 0.05);
 }
 
 .paste-preview-item figcaption {
@@ -698,11 +980,10 @@ async function save() {
   white-space: nowrap;
 }
 
-/* ---- 设置面板 ---- */
 .settings-panel {
   width: 320px;
   flex-shrink: 0;
-  border-left: 1px solid rgba(var(--v-theme-on-surface), 0.12);
+  border-left: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
   overflow-y: auto;
   background: rgb(var(--v-theme-background));
 }
@@ -724,7 +1005,7 @@ async function save() {
 }
 
 .panel-sections :deep(.v-expansion-panel::after) {
-  border-color: rgba(var(--v-theme-on-surface), 0.12);
+  border-color: rgba(var(--v-border-color), var(--v-border-opacity));
 }
 
 .panel-sections :deep(.v-expansion-panel-title) {
@@ -738,26 +1019,25 @@ async function save() {
   padding: 4px 16px 16px;
 }
 
-/* 面板滑入滑出 */
 .panel-slide-enter-active,
 .panel-slide-leave-active {
   transition: transform 0.2s ease, opacity 0.2s ease;
 }
+
 .panel-slide-enter-from,
 .panel-slide-leave-to {
   transform: translateX(24px);
   opacity: 0;
 }
 
-/* ---- 响应式：窄屏时面板浮层显示 ---- */
 @media (max-width: 1200px) {
   .settings-panel {
     position: fixed;
-    top: var(--v-layout-top, 64px);
+    top: var(--v-layout-top, 56px);
     right: 0;
     bottom: 0;
     z-index: 20;
-    box-shadow: -8px 0 24px rgba(0, 0, 0, 0.12);
+    box-shadow: -8px 0 24px rgba(0, 0, 0, 0.25);
   }
 }
 
@@ -767,7 +1047,7 @@ async function save() {
   }
 
   .editor-title :deep(input) {
-    font-size: 1.6rem;
+    font-size: 1.5rem;
   }
 
   .settings-panel {
