@@ -126,7 +126,7 @@ defineExpose({ flush })
   height: 22px;
   margin-right: 4px;
   border-radius: 6px;
-  border: 1px solid rgba(0, 0, 0, 0.25);
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.28);
   cursor: pointer;
   flex-shrink: 0;
 }
@@ -134,8 +134,8 @@ defineExpose({ flush })
 /* 未设置颜色时显示棋盘格，表示“默认/透明” */
 .color-swatch--empty {
   background:
-    linear-gradient(45deg, rgba(0, 0, 0, 0.12) 25%, transparent 25%, transparent 75%, rgba(0, 0, 0, 0.12) 75%),
-    linear-gradient(45deg, rgba(0, 0, 0, 0.12) 25%, transparent 25%, transparent 75%, rgba(0, 0, 0, 0.12) 75%);
+    linear-gradient(45deg, rgba(var(--v-theme-on-surface), 0.16) 25%, transparent 25%, transparent 75%, rgba(var(--v-theme-on-surface), 0.16) 75%),
+    linear-gradient(45deg, rgba(var(--v-theme-on-surface), 0.16) 25%, transparent 25%, transparent 75%, rgba(var(--v-theme-on-surface), 0.16) 75%);
   background-size: 8px 8px;
   background-position: 0 0, 4px 4px;
 }

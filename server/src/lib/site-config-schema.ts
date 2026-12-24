@@ -227,51 +227,71 @@ const DEFAULT_RENDER_UI = {
   theme: DEFAULT_THEME,
 }
 
+const heroSchema = z.object({
+  title: z.string().default('Kilokite Blog'),
+  subtitle: z.string().default('后来喝中药调好了'),
+  backgroundUrl: z.string().default(DEFAULT_HERO_BG),
+  accentText: z.string().default('o'),
+  accentColor: z.string().default('#ffea00'),
+})
+
+const navSchema = z.object({
+  brandLabel: z.string().default('Kilokite'),
+  links: z.array(siteLinkSchema).default(DEFAULT_NAV_LINKS),
+})
+
+const footerSchema = z.object({
+  links: z.array(siteLinkSchema).default(DEFAULT_FOOTER_LINKS),
+  brand: footerBrandSchema.default(DEFAULT_FOOTER_BRAND),
+  gradientBar: footerGradientBarSchema.default(DEFAULT_FOOTER_GRADIENT_BAR),
+})
+
+const sidebarSchema = z.object({
+  cards: sidebarCardsSchema.default(DEFAULT_SIDEBAR_CARDS),
+  cardOrder: sidebarCardOrderSchema,
+  nowPlayingLabel: z.string().default('Now Playing'),
+  playlist: z.array(musicTrackSchema).default([]),
+  featuredLink: featuredLinkSchema.default(DEFAULT_FEATURED_LINK),
+  badges: z.array(profileBadgeSchema).default([]),
+})
+
+const archivePageSchema = z.object({
+  title: z.string().default('归档'),
+  countTemplate: z.string().default('共 {{count}} 篇文章'),
+  yearImages: z.array(archiveYearImageSchema).default([]),
+})
+
+const profilePageSchema = z.object({
+  backgroundUrl: z.string().default(''),
+  // 个人页左侧的简介文字，独立于全局 description
+  description: z.string().default(''),
+  content: z.array(profileContentBlockSchema).default([]),
+})
+
+const messagesSchema = z.object({
+  noPosts: z.string().default('No posts yet.'),
+  postNotFound: z.string().default('Post not found.'),
+})
+
+const themeSchema = z.object({
+  accent: z.string().regex(THEME_ACCENT_HEX).default(DEFAULT_THEME_ACCENT),
+})
+
+const commentsConfigSchema = z.object({
+  moderation: z.enum(['instant', 'review']).default('instant'),
+})
+
 export const renderUiSchema = z.object({
-  hero: z.object({
-    title: z.string().default('Kilokite Blog'),
-    subtitle: z.string().default('后来喝中药调好了'),
-    backgroundUrl: z.string().default(DEFAULT_HERO_BG),
-    accentText: z.string().default('o'),
-    accentColor: z.string().default('#ffea00'),
-  }).default(DEFAULT_HERO),
-  nav: z.object({
-    brandLabel: z.string().default('Kilokite'),
-    links: z.array(siteLinkSchema).default(DEFAULT_NAV_LINKS),
-  }).default(DEFAULT_RENDER_UI.nav),
-  footer: z.object({
-    links: z.array(siteLinkSchema).default(DEFAULT_FOOTER_LINKS),
-    brand: footerBrandSchema.default(DEFAULT_FOOTER_BRAND),
-    gradientBar: footerGradientBarSchema.default(DEFAULT_FOOTER_GRADIENT_BAR),
-  }).default(DEFAULT_RENDER_UI.footer),
-  sidebar: z.object({
-    cards: sidebarCardsSchema.default(DEFAULT_SIDEBAR_CARDS),
-    cardOrder: sidebarCardOrderSchema,
-    nowPlayingLabel: z.string().default('Now Playing'),
-    playlist: z.array(musicTrackSchema).default([]),
-    featuredLink: featuredLinkSchema.default(DEFAULT_FEATURED_LINK),
-    badges: z.array(profileBadgeSchema).default([]),
-  }).default(DEFAULT_RENDER_UI.sidebar),
+  hero: heroSchema.default(DEFAULT_HERO),
+  nav: navSchema.default(DEFAULT_RENDER_UI.nav),
+  footer: footerSchema.default(DEFAULT_RENDER_UI.footer),
+  sidebar: sidebarSchema.default(DEFAULT_RENDER_UI.sidebar),
   pages: z.object({
-    archive: z.object({
-      title: z.string().default('归档'),
-      countTemplate: z.string().default('共 {{count}} 篇文章'),
-      yearImages: z.array(archiveYearImageSchema).default([]),
-    }).default(DEFAULT_ARCHIVE_PAGE),
-    profile: z.object({
-      backgroundUrl: z.string().default(''),
-      // 个人页左侧的简介文字，独立于全局 description
-      description: z.string().default(''),
-      content: z.array(profileContentBlockSchema).default([]),
-    }).default(DEFAULT_PROFILE_PAGE),
+    archive: archivePageSchema.default(DEFAULT_ARCHIVE_PAGE),
+    profile: profilePageSchema.default(DEFAULT_PROFILE_PAGE),
   }).default(DEFAULT_RENDER_UI.pages),
-  messages: z.object({
-    noPosts: z.string().default('No posts yet.'),
-    postNotFound: z.string().default('Post not found.'),
-  }).default(DEFAULT_MESSAGES),
-  theme: z.object({
-    accent: z.string().regex(THEME_ACCENT_HEX).default(DEFAULT_THEME_ACCENT),
-  }).default(DEFAULT_THEME),
+  messages: messagesSchema.default(DEFAULT_MESSAGES),
+  theme: themeSchema.default(DEFAULT_THEME),
 }).default(DEFAULT_RENDER_UI)
 
 export const siteConfigSchema = z.object({
@@ -281,11 +301,45 @@ export const siteConfigSchema = z.object({
   description: z.string().default('想吃人想吃人想吃人想吃人想吃'),
   footerText: z.string().default(''),
   customHtml: z.string().default(''),
-  comments: z.object({
-    moderation: z.enum(['instant', 'review']).default('instant'),
-  }).default(DEFAULT_COMMENTS),
+  comments: commentsConfigSchema.default(DEFAULT_COMMENTS),
   renderUi: renderUiSchema,
 })
+
+/** 支持按子模块局部更新的站点配置 Patch Schema，与深度合并配合避免跨页覆盖 */
+export const siteConfigPatchSchema = z.object({
+  siteName: z.string().optional(),
+  nickname: z.string().optional(),
+  avatarUrl: z.string().optional(),
+  description: z.string().optional(),
+  footerText: z.string().optional(),
+  customHtml: z.string().optional(),
+  comments: commentsConfigSchema.partial().optional(),
+  renderUi: z.object({
+    hero: heroSchema.partial().optional(),
+    nav: navSchema.partial().optional(),
+    footer: z.object({
+      links: z.array(siteLinkSchema).optional(),
+      brand: footerBrandSchema.partial().optional(),
+      gradientBar: footerGradientBarSchema.partial().optional(),
+    }).optional(),
+    sidebar: z.object({
+      cards: sidebarCardsSchema.partial().optional(),
+      cardOrder: sidebarCardOrderSchema.optional(),
+      nowPlayingLabel: z.string().optional(),
+      playlist: z.array(musicTrackSchema).optional(),
+      featuredLink: featuredLinkSchema.partial().optional(),
+      badges: z.array(profileBadgeSchema).optional(),
+    }).optional(),
+    pages: z.object({
+      archive: archivePageSchema.partial().optional(),
+      profile: profilePageSchema.partial().optional(),
+    }).optional(),
+    messages: messagesSchema.partial().optional(),
+    theme: themeSchema.partial().optional(),
+  }).optional(),
+})
+
+export type SiteConfigPatch = z.infer<typeof siteConfigPatchSchema>
 
 export type SiteLink = z.infer<typeof siteLinkSchema>
 export type FooterBrand = z.infer<typeof footerBrandSchema>

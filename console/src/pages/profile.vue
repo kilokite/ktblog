@@ -1,29 +1,66 @@
 <template>
-  <div class="pa-4 profile-console-page">
-    <div class="mb-4">
-      <div class="text-h6">个人页</div>
-      <div class="text-caption text-medium-emphasis">配置前台 /profile 页面的背景、简介与内容块</div>
+  <div class="console-page console-page--with-fab">
+    <div class="console-page-header">
+      <div>
+        <div class="d-flex align-center ga-2">
+          <div class="console-page-title">个人页</div>
+          <v-chip v-if="isDirty" size="x-small" color="warning" variant="tonal">
+            有未保存修改
+          </v-chip>
+        </div>
+        <div class="console-page-subtitle">配置前台 /profile 页面的背景、简介与可排序内容块</div>
+      </div>
+
+      <div class="d-flex align-center ga-2">
+        <v-btn
+          v-if="isDirty"
+          variant="text"
+          size="small"
+          prepend-icon="mdi-restore"
+          @click="resetForm"
+        >
+          撤销修改
+        </v-btn>
+        <v-btn
+          variant="text"
+          size="small"
+          prepend-icon="mdi-open-in-new"
+          :href="frontUrl('/profile')"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          查看个人页
+        </v-btn>
+      </div>
     </div>
 
-    <v-btn :color="saveResultColor" :loading="saving" :disabled="loading || loadFailed" class="save-fab" @click="save">
+    <v-btn
+      :color="saveResultColor"
+      :loading="saving"
+      :disabled="loading || loadFailed || (!isDirty && saveResult === null)"
+      class="save-fab"
+      elevation="4"
+      @click="save"
+    >
       <template #prepend>
         <v-icon v-if="saveResult === 'ok'">mdi-check</v-icon>
         <v-icon v-else-if="saveResult === 'fail'">mdi-close</v-icon>
+        <v-icon v-else>mdi-content-save-outline</v-icon>
       </template>
-      保存
+      {{ isDirty ? '保存修改' : '已保存' }}
       <template #append>
-        <span class="text-caption text-medium-emphasis ml-1">Ctrl+S</span>
+        <span class="text-caption ml-1" style="opacity: 0.78">Ctrl+S</span>
       </template>
     </v-btn>
 
     <v-divider />
 
-    <v-progress-linear v-if="loading" indeterminate class="mt-2" />
+    <v-progress-linear v-if="loading" indeterminate class="mt-1" />
     <v-alert v-else-if="loadFailed" type="error" variant="tonal" class="mt-4">
       配置加载失败，已禁止保存，请刷新后重试。
     </v-alert>
 
-    <div v-else class="mt-4" style="max-width: 880px">
+    <div v-else class="mt-4 profile-form-wrap">
       <div class="section-header">
         <div class="text-subtitle-2">页面外观</div>
         <div class="text-caption text-medium-emphasis">页面背景与左侧信息栏的简介文字</div>
@@ -33,24 +70,32 @@
 
       <v-divider class="my-4" />
 
-      <div>
-        <div class="text-subtitle-2">内容块</div>
-        <div class="text-caption text-medium-emphasis">点击标题行展开编辑，拖动左侧手柄可调整前台的显示顺序</div>
+      <div class="d-flex align-center justify-space-between flex-wrap ga-2">
+        <div>
+          <div class="text-subtitle-2">内容块（{{ profileConfig.content.length }}）</div>
+          <div class="text-caption text-medium-emphasis">点击标题行展开编辑，拖动左侧手柄可调整前台的显示顺序</div>
+        </div>
+        <div v-if="profileConfig.content.length" class="d-flex ga-1">
+          <v-btn variant="text" size="x-small" @click="expandAll">全部展开</v-btn>
+          <v-btn variant="text" size="x-small" @click="collapseAll">全部收起</v-btn>
+        </div>
       </div>
 
       <div v-if="!profileConfig.content.length" class="text-center text-caption text-medium-emphasis pt-6">
-        暂无内容块，点击下方“添加内容块”创建
+        暂无内容块，点击下方「添加内容块」创建
       </div>
 
       <div ref="blockListEl" class="mt-1">
-        <draggable v-model="profileConfig.content" item-key="_idx" handle=".block-drag-handle">
+        <draggable v-model="profileConfig.content" :item-key="getStableKey" handle=".block-drag-handle">
           <template #item="{ element: block, index }">
             <div class="profile-block">
               <v-divider v-if="index > 0" />
 
               <div class="block-header d-flex align-center justify-space-between py-2" @click="toggleBlock(block)">
                 <div class="d-flex align-center ga-2">
-                  <v-icon class="block-drag-handle text-medium-emphasis" size="small" style="cursor: grab" @click.stop>mdi-drag-vertical</v-icon>
+                  <v-icon class="block-drag-handle text-medium-emphasis" size="small" style="cursor: grab" @click.stop>
+                    mdi-drag-vertical
+                  </v-icon>
                   <v-icon size="small" class="text-medium-emphasis">{{ blockTypeMeta(block.type).icon }}</v-icon>
                   <div>
                     <div class="text-subtitle-2">{{ blockTypeMeta(block.type).label }}</div>
@@ -58,9 +103,13 @@
                   </div>
                 </div>
                 <div class="d-flex align-center">
-                  <v-btn icon variant="text" size="small" @click.stop="removeBlock(index)">
-                    <v-icon size="small">mdi-delete-outline</v-icon>
-                  </v-btn>
+                  <v-tooltip text="删除内容块" location="top">
+                    <template #activator="{ props: tip }">
+                      <v-btn v-bind="tip" icon variant="text" size="small" @click.stop="removeBlock(index)">
+                        <v-icon size="small">mdi-delete-outline</v-icon>
+                      </v-btn>
+                    </template>
+                  </v-tooltip>
                   <v-icon size="small" class="text-medium-emphasis ml-1">
                     {{ isExpanded(block) ? 'mdi-chevron-up' : 'mdi-chevron-down' }}
                   </v-icon>
@@ -72,22 +121,34 @@
                   <div class="pb-4">
                     <!-- title -->
                     <template v-if="block.type === 'title'">
-                      <v-text-field v-model="block.text" label="标题文字" density="compact" hide-details class="entry-focus mt-1" />
+                      <v-text-field
+                        v-model="block.text"
+                        label="标题文字"
+                        density="compact"
+                        hide-details
+                        class="entry-focus mt-1"
+                      />
                     </template>
 
                     <!-- item-list -->
                     <template v-else-if="block.type === 'item-list'">
-                      <draggable v-model="block.items" item-key="_idx" handle=".entry-drag-handle">
+                      <draggable v-model="block.items" :item-key="getStableKey" handle=".entry-drag-handle">
                         <template #item="{ element: item, index: i }">
                           <div class="entry entry-row d-flex ga-2 py-2">
-                            <v-icon class="entry-drag-handle text-medium-emphasis mt-2" size="small" style="cursor: grab">mdi-drag-vertical</v-icon>
+                            <v-icon class="entry-drag-handle text-medium-emphasis mt-2" size="small" style="cursor: grab">
+                              mdi-drag-vertical
+                            </v-icon>
                             <div class="flex-grow-1 min-w-0">
                               <div class="field-row">
-                                <v-btn variant="outlined" class="symbol-btn" @click="openIconSelector(item)">
-                                  <img v-if="symbolIconUrl(item.symbol)" :src="symbolIconUrl(item.symbol)!" alt="" />
-                                  <span v-else-if="item.symbol">{{ item.symbol }}</span>
-                                  <v-icon v-else class="text-medium-emphasis">mdi-emoticon-plus-outline</v-icon>
-                                </v-btn>
+                                <v-tooltip text="选择图标" location="top">
+                                  <template #activator="{ props: tip }">
+                                    <v-btn v-bind="tip" variant="outlined" class="symbol-btn" @click="openIconSelector(item)">
+                                      <img v-if="symbolIconUrl(item.symbol)" :src="symbolIconUrl(item.symbol)!" alt="" />
+                                      <span v-else-if="item.symbol">{{ item.symbol }}</span>
+                                      <v-icon v-else class="text-medium-emphasis">mdi-emoticon-plus-outline</v-icon>
+                                    </v-btn>
+                                  </template>
+                                </v-tooltip>
                                 <ColorField v-model="item.color" label="图标底色" density="compact" hide-details class="field-color" />
                                 <v-text-field v-model="item.title" label="标题" density="compact" hide-details class="entry-focus field-grow" />
                               </div>
@@ -103,9 +164,13 @@
                                 class="mt-2"
                               />
                             </div>
-                            <v-btn icon variant="text" size="small" class="mt-1" @click="block.items.splice(i, 1)">
-                              <v-icon size="small">mdi-delete-outline</v-icon>
-                            </v-btn>
+                            <v-tooltip text="删除条目" location="top">
+                              <template #activator="{ props: tip }">
+                                <v-btn v-bind="tip" icon variant="text" size="small" class="mt-1" @click="block.items.splice(i, 1)">
+                                  <v-icon size="small">mdi-delete-outline</v-icon>
+                                </v-btn>
+                              </template>
+                            </v-tooltip>
                           </div>
                         </template>
                       </draggable>
@@ -113,22 +178,32 @@
 
                     <!-- tag-list -->
                     <template v-else-if="block.type === 'tag-list'">
-                      <draggable v-model="block.tags" item-key="_idx" handle=".entry-drag-handle">
+                      <draggable v-model="block.tags" :item-key="getStableKey" handle=".entry-drag-handle">
                         <template #item="{ element: tag, index: i }">
                           <div class="entry entry-row d-flex align-start ga-2 py-2">
-                            <v-icon class="entry-drag-handle text-medium-emphasis mt-2" size="small" style="cursor: grab">mdi-drag-vertical</v-icon>
+                            <v-icon class="entry-drag-handle text-medium-emphasis mt-2" size="small" style="cursor: grab">
+                              mdi-drag-vertical
+                            </v-icon>
                             <div class="field-row flex-grow-1 min-w-0">
-                              <v-btn variant="outlined" class="symbol-btn" @click="openIconSelector(tag)">
-                                <img v-if="symbolIconUrl(tag.symbol)" :src="symbolIconUrl(tag.symbol)!" alt="" />
-                                <span v-else-if="tag.symbol">{{ tag.symbol }}</span>
-                                <v-icon v-else class="text-medium-emphasis">mdi-emoticon-plus-outline</v-icon>
-                              </v-btn>
+                              <v-tooltip text="选择图标" location="top">
+                                <template #activator="{ props: tip }">
+                                  <v-btn v-bind="tip" variant="outlined" class="symbol-btn" @click="openIconSelector(tag)">
+                                    <img v-if="symbolIconUrl(tag.symbol)" :src="symbolIconUrl(tag.symbol)!" alt="" />
+                                    <span v-else-if="tag.symbol">{{ tag.symbol }}</span>
+                                    <v-icon v-else class="text-medium-emphasis">mdi-emoticon-plus-outline</v-icon>
+                                  </v-btn>
+                                </template>
+                              </v-tooltip>
                               <ColorField v-model="tag.color" label="颜色" density="compact" hide-details class="field-color" />
                               <v-text-field v-model="tag.text" label="文字" density="compact" hide-details class="entry-focus field-grow" />
                             </div>
-                            <v-btn icon variant="text" size="small" class="mt-1" @click="block.tags.splice(i, 1)">
-                              <v-icon size="small">mdi-delete-outline</v-icon>
-                            </v-btn>
+                            <v-tooltip text="删除标签" location="top">
+                              <template #activator="{ props: tip }">
+                                <v-btn v-bind="tip" icon variant="text" size="small" class="mt-1" @click="block.tags.splice(i, 1)">
+                                  <v-icon size="small">mdi-delete-outline</v-icon>
+                                </v-btn>
+                              </template>
+                            </v-tooltip>
                           </div>
                         </template>
                       </draggable>
@@ -136,10 +211,12 @@
 
                     <!-- column-list -->
                     <template v-else-if="block.type === 'column-list'">
-                      <draggable v-model="block.columns" item-key="_idx" handle=".entry-drag-handle">
+                      <draggable v-model="block.columns" :item-key="getStableKey" handle=".entry-drag-handle">
                         <template #item="{ element: col, index: i }">
                           <div class="entry entry-row d-flex ga-2 py-2">
-                            <v-icon class="entry-drag-handle text-medium-emphasis mt-2" size="small" style="cursor: grab">mdi-drag-vertical</v-icon>
+                            <v-icon class="entry-drag-handle text-medium-emphasis mt-2" size="small" style="cursor: grab">
+                              mdi-drag-vertical
+                            </v-icon>
                             <div class="flex-grow-1 min-w-0">
                               <div class="field-row">
                                 <v-text-field v-model="col.label" label="角标（如 128 篇文章）" density="compact" hide-details class="field-label" />
@@ -148,12 +225,16 @@
                               <v-textarea v-model="col.description" label="描述" density="compact" hide-details rows="2" auto-grow class="mt-2" />
                               <div class="field-row mt-2">
                                 <IconImageField v-model="col.imageUrl" label="封面图 URL" density="compact" hide-details class="field-grow" />
-                                <v-text-field v-model="col.link" label="链接（暂未启用跳转）" density="compact" hide-details class="field-grow" />
+                                <v-text-field v-model="col.link" label="链接" density="compact" hide-details class="field-grow" />
                               </div>
                             </div>
-                            <v-btn icon variant="text" size="small" class="mt-1" @click="block.columns.splice(i, 1)">
-                              <v-icon size="small">mdi-delete-outline</v-icon>
-                            </v-btn>
+                            <v-tooltip text="删除专栏" location="top">
+                              <template #activator="{ props: tip }">
+                                <v-btn v-bind="tip" icon variant="text" size="small" class="mt-1" @click="block.columns.splice(i, 1)">
+                                  <v-icon size="small">mdi-delete-outline</v-icon>
+                                </v-btn>
+                              </template>
+                            </v-tooltip>
                           </div>
                         </template>
                       </draggable>
@@ -183,7 +264,7 @@
               添加内容块
             </v-btn>
           </template>
-          <v-list density="compact">
+          <v-list density="compact" bg-color="surface-light">
             <v-list-item
               v-for="opt in blockTypeOptions"
               :key="opt.type"
@@ -202,12 +283,15 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, reactive, nextTick, onMounted, onUnmounted } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { toast } from 'vue-sonner'
 import draggable from 'vuedraggable'
+import type { SiteConfig } from '@server/lib/site-config-schema'
 import ColorField from '../components/form/ColorField.vue'
 import IconImageField from '../components/form/IconImageField.vue'
 import IconSelector from '../components/selector/IconSelector.vue'
+import { useUnsavedGuard } from '../composables/useUnsavedGuard'
+import { extractErrorMessage, frontUrl, getStableKey } from '../lib/format'
 import { api, serverOrigin } from '../server'
 
 type ProfileItem = { symbol: string; color: string; title: string; description: string; link: string; imageUrl: string }
@@ -261,6 +345,14 @@ function toggleBlock(block: object) {
   else expandedBlocks.add(block)
 }
 
+function expandAll() {
+  for (const block of profileConfig.value.content) expandedBlocks.add(block)
+}
+
+function collapseAll() {
+  for (const block of profileConfig.value.content) expandedBlocks.delete(block)
+}
+
 const blockListEl = ref<HTMLElement | null>(null)
 
 const loading = ref(false)
@@ -281,47 +373,73 @@ const profileConfig = ref<ProfilePageConfig>({
   content: [],
 })
 
-let fullConfig = {} as Record<string, unknown>
+const savedSnapshot = ref(JSON.stringify(profileConfig.value))
+const isDirty = computed(
+  () => !loading.value && !loadFailed.value && JSON.stringify(profileConfig.value) !== savedSnapshot.value,
+)
 
-onMounted(async () => {
+useUnsavedGuard(isDirty, '个人页存在尚未保存的更改，确定要离开吗？')
+
+async function load() {
   loading.value = true
-  const res = await api['site-config'].$get()
-  if (res.ok) {
-    fullConfig = await res.json() as Record<string, unknown>
-    const renderUi = (fullConfig.renderUi ?? {}) as Record<string, unknown>
-    const pages = (renderUi.pages ?? {}) as Record<string, unknown>
-    const profile = (pages.profile ?? { backgroundUrl: '', content: [] }) as ProfilePageConfig
-    profile.description ??= ''
-    profileConfig.value = profile
-    loadFailed.value = false
-  } else {
+  try {
+    const res = await api['site-config'].$get()
+    if (res.ok) {
+      const data = (await res.json()) as SiteConfig
+      const profile: ProfilePageConfig = {
+        backgroundUrl: data.renderUi.pages.profile.backgroundUrl ?? '',
+        description: data.renderUi.pages.profile.description ?? '',
+        content: (data.renderUi.pages.profile.content ?? []) as ProfileContentBlock[],
+      }
+      profileConfig.value = profile
+      savedSnapshot.value = JSON.stringify(profile)
+      loadFailed.value = false
+    } else {
+      loadFailed.value = true
+    }
+  } catch {
     loadFailed.value = true
+  } finally {
+    loading.value = false
   }
-  loading.value = false
-})
+}
+
+function resetForm() {
+  profileConfig.value = JSON.parse(savedSnapshot.value) as ProfilePageConfig
+  toast.info('已撤销未保存的修改')
+}
 
 async function save() {
-  if (saving.value) return
+  if (saving.value || loading.value || loadFailed.value) return
   saving.value = true
   clearTimeout(saveResultTimer)
   saveResult.value = null
 
-  const renderUi = { ...((fullConfig.renderUi ?? {}) as Record<string, unknown>) }
-  const pages = { ...((renderUi.pages ?? {}) as Record<string, unknown>) }
-  pages.profile = profileConfig.value
-  renderUi.pages = pages
-  const payload = { ...fullConfig, renderUi }
-
-  const res = await api['site-config'].$put({ json: payload as never })
-  saving.value = false
-  saveResult.value = res.ok ? 'ok' : 'fail'
-  if (res.ok) {
-    fullConfig = payload
-    toast.success('个人页已保存')
-  } else {
-    toast.error('保存失败')
+  try {
+    const res = await api['site-config'].$put({
+      json: {
+        renderUi: {
+          pages: {
+            profile: profileConfig.value,
+          },
+        },
+      },
+    })
+    if (res.ok) {
+      savedSnapshot.value = JSON.stringify(profileConfig.value)
+      saveResult.value = 'ok'
+      toast.success('个人页已保存')
+    } else {
+      saveResult.value = 'fail'
+      toast.error(await extractErrorMessage(res, '保存失败'))
+    }
+  } catch {
+    saveResult.value = 'fail'
+    toast.error('网络异常，保存失败')
+  } finally {
+    saving.value = false
+    saveResultTimer = setTimeout(() => { saveResult.value = null }, 2000)
   }
-  saveResultTimer = setTimeout(() => { saveResult.value = null }, 2000)
 }
 
 /** 在列表末尾添加内容块，自动展开并滚动到可见位置 */
@@ -393,30 +511,36 @@ function symbolIconUrl(symbol: string) {
 }
 
 function onKeydown(e: KeyboardEvent) {
-  if ((e.ctrlKey || e.metaKey) && e.key === 's') {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
     e.preventDefault()
     save()
   }
 }
 
-onMounted(() => window.addEventListener('keydown', onKeydown))
-onUnmounted(() => window.removeEventListener('keydown', onKeydown))
+onMounted(() => {
+  load()
+  window.addEventListener('keydown', onKeydown)
+})
+onUnmounted(() => {
+  clearTimeout(saveResultTimer)
+  window.removeEventListener('keydown', onKeydown)
+})
 </script>
 
 <style scoped>
-.profile-console-page {
-  padding-bottom: 88px !important;
-}
-
 .save-fab {
   position: fixed;
-  right: 32px;
-  bottom: 32px;
+  right: 28px;
+  bottom: 28px;
   z-index: 10;
 }
 
 .section-header {
   margin-bottom: 12px;
+}
+
+.profile-form-wrap {
+  max-width: 960px;
 }
 
 .min-w-0 {
@@ -455,11 +579,11 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 }
 
 .block-header:hover {
-  background: rgba(255, 255, 255, 0.04);
+  background: rgba(var(--v-theme-on-surface), 0.04);
 }
 
 .entry-row + .entry-row {
-  border-top: 1px dashed rgba(0, 0, 0, 0.08);
+  border-top: 1px dashed rgba(var(--v-border-color), var(--v-border-opacity));
 }
 
 .symbol-btn {

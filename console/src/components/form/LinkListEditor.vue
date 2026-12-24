@@ -11,18 +11,44 @@
   </div>
 
   <div v-if="!links.length" class="text-center text-caption text-medium-emphasis py-6">
-    暂无{{ title }}，点击右上角“添加”创建
+    暂无{{ title }}，点击右上角「添加」创建
   </div>
 
-  <draggable :model-value="links" item-key="_idx" handle=".drag-handle" class="mt-1" @update:model-value="emitLinks">
-    <template #item="{ index }">
-      <div class="d-flex align-center ga-2 py-1">
-        <v-icon class="drag-handle text-medium-emphasis" size="small" style="cursor: grab">mdi-drag-vertical</v-icon>
-        <v-text-field v-model="links[index]!.label" label="文案" density="compact" hide-details />
-        <v-text-field v-model="links[index]!.href" label="链接" density="compact" hide-details />
-        <v-btn icon variant="text" size="small" @click="remove(index)">
-          <v-icon size="small">mdi-delete-outline</v-icon>
-        </v-btn>
+  <draggable
+    :model-value="links"
+    :item-key="getStableKey"
+    handle=".drag-handle"
+    class="mt-1"
+    @update:model-value="emitLinks"
+  >
+    <template #item="{ element, index }">
+      <div class="d-flex align-center flex-wrap flex-sm-nowrap ga-2 py-1">
+        <v-icon class="drag-handle text-medium-emphasis" size="small" style="cursor: grab">
+          mdi-drag-vertical
+        </v-icon>
+        <v-text-field
+          :model-value="element.label"
+          label="文案"
+          density="compact"
+          hide-details
+          class="flex-grow-1"
+          @update:model-value="updateField(index, 'label', $event)"
+        />
+        <v-text-field
+          :model-value="element.href"
+          label="链接"
+          density="compact"
+          hide-details
+          class="flex-grow-1"
+          @update:model-value="updateField(index, 'href', $event)"
+        />
+        <v-tooltip text="删除" location="top">
+          <template #activator="{ props: tooltipProps }">
+            <v-btn v-bind="tooltipProps" icon variant="text" size="small" @click="remove(index)">
+              <v-icon size="small">mdi-delete-outline</v-icon>
+            </v-btn>
+          </template>
+        </v-tooltip>
       </div>
     </template>
   </draggable>
@@ -30,6 +56,7 @@
 
 <script setup lang="ts">
 import draggable from 'vuedraggable'
+import { getStableKey } from '../../lib/format'
 
 interface SiteLink {
   label: string
@@ -46,6 +73,13 @@ const emit = defineEmits<{ (e: 'update:links', value: SiteLink[]): void }>()
 
 function emitLinks(value: SiteLink[]) {
   emit('update:links', value)
+}
+
+function updateField<K extends keyof SiteLink>(index: number, key: K, value: SiteLink[K]) {
+  const item = props.links[index]
+  if (!item) return
+  item[key] = value
+  emitLinks([...props.links])
 }
 
 function add() {

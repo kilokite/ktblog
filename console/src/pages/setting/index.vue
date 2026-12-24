@@ -1,29 +1,66 @@
 <template>
-  <div class="pa-4">
-    <div class="mb-4">
-      <div class="text-h6">站点设置</div>
-      <div class="text-caption text-medium-emphasis">配置博客前台的展示内容与文案</div>
+  <div class="console-page console-page--with-fab">
+    <div class="console-page-header">
+      <div>
+        <div class="d-flex align-center ga-2">
+          <div class="console-page-title">站点设置</div>
+          <v-chip v-if="isDirty" size="x-small" color="warning" variant="tonal">
+            有未保存修改
+          </v-chip>
+        </div>
+        <div class="console-page-subtitle">配置博客前台的展示内容、主题色与文案</div>
+      </div>
+
+      <div class="d-flex align-center ga-2">
+        <v-btn
+          v-if="isDirty"
+          variant="text"
+          size="small"
+          prepend-icon="mdi-restore"
+          @click="resetForm"
+        >
+          撤销修改
+        </v-btn>
+        <v-btn
+          variant="text"
+          size="small"
+          prepend-icon="mdi-open-in-new"
+          :href="frontUrl('/')"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          查看前台
+        </v-btn>
+      </div>
     </div>
 
-    <v-btn :color="saveResultColor" :loading="saving" :disabled="loading || loadFailed" @click="save" style="position: fixed; right: 32px; bottom: 32px; z-index: 10">
+    <v-btn
+      :color="saveResultColor"
+      :loading="saving"
+      :disabled="loading || loadFailed || (!isDirty && saveResult === null)"
+      class="save-fab"
+      elevation="4"
+      @click="save"
+    >
       <template #prepend>
         <v-icon v-if="saveResult === 'ok'">mdi-check</v-icon>
         <v-icon v-else-if="saveResult === 'fail'">mdi-close</v-icon>
+        <v-icon v-else>mdi-content-save-outline</v-icon>
       </template>
-      保存
+      {{ isDirty ? '保存修改' : '已保存' }}
       <template #append>
-        <span class="text-caption text-medium-emphasis ml-1">Ctrl+S</span>
+        <span class="text-caption ml-1" style="opacity: 0.78">Ctrl+S</span>
       </template>
     </v-btn>
 
     <v-divider />
 
-    <v-progress-linear v-if="loading" indeterminate class="mt-2" />
+    <v-progress-linear v-if="loading" indeterminate class="mt-1" />
     <v-alert v-else-if="loadFailed" type="error" variant="tonal" class="mt-4">
       站点配置加载失败，已禁止保存，请刷新后重试。
     </v-alert>
 
-    <div v-else class="mt-2" style="max-width: 880px">
+    <div v-else class="mt-2">
       <v-tabs v-model="tab" color="primary" density="comfortable">
         <v-tab value="basic" prepend-icon="mdi-web">基本信息</v-tab>
         <v-tab value="hero" prepend-icon="mdi-image-outline">首页</v-tab>
@@ -36,7 +73,7 @@
 
       <v-divider class="mb-6" />
 
-      <v-window v-model="tab">
+      <v-window v-model="tab" class="setting-window">
         <!-- 基本信息 -->
         <v-window-item value="basic">
           <div class="section-header">
@@ -118,8 +155,6 @@
             v-model="form.renderUi.footer.brand.type"
             mandatory
             color="primary"
-            variant="outlined"
-            divided
             density="comfortable"
             class="mb-4"
           >
@@ -339,7 +374,7 @@
                       <div>
                         <div class="text-subtitle-2">标签池卡片</div>
                         <div class="text-caption text-medium-emphasis">
-                          展示各分类与标签及其文章数量，颜色在「分类与标签」页面配置
+                          展示各分类与标签及其文章数量，颜色在「分类、标签与系列」页面配置
                         </div>
                       </div>
                     </div>
@@ -420,12 +455,12 @@
             v-if="!form.renderUi.pages.archive.yearImages.length"
             class="text-center text-caption text-medium-emphasis py-6"
           >
-            暂无年份图片，点击右上角“添加”创建
+            暂无年份图片，点击右上角「添加」创建
           </div>
 
           <div
             v-for="(item, index) in form.renderUi.pages.archive.yearImages"
-            :key="index"
+            :key="getStableKey(item)"
             class="d-flex align-center ga-2 py-1 mt-1"
           >
             <v-text-field
@@ -436,9 +471,13 @@
               style="max-width: 140px"
             />
             <IconImageField v-model="item.imageUrl" label="图片 URL" density="compact" hide-details />
-            <v-btn icon variant="text" size="small" @click="removeYearImage(index)">
-              <v-icon size="small">mdi-delete-outline</v-icon>
-            </v-btn>
+            <v-tooltip text="删除" location="top">
+              <template #activator="{ props: tip }">
+                <v-btn v-bind="tip" icon variant="text" size="small" @click="removeYearImage(index)">
+                  <v-icon size="small">mdi-delete-outline</v-icon>
+                </v-btn>
+              </template>
+            </v-tooltip>
           </div>
 
           <v-divider class="my-4" />
@@ -461,12 +500,14 @@
         <v-window-item value="advanced">
           <div class="section-header">
             <div class="text-subtitle-2">自定义 HTML</div>
-            <div class="text-caption text-medium-emphasis">注入到页面 &lt;head&gt; 中的 HTML 片段，可用于统计脚本、字体等</div>
+            <div class="text-caption text-medium-emphasis">
+              注入到前台页面 &lt;head&gt; 中的 HTML 片段，可用于统计脚本、字体或自定义样式
+            </div>
           </div>
           <v-textarea
             v-model="form.customHtml"
             label="自定义 HTML"
-            rows="8"
+            rows="10"
             auto-grow
             class="code-input"
           />
@@ -477,15 +518,17 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { toast } from 'vue-sonner'
 import draggable from 'vuedraggable'
-import type { SidebarCardKey } from '@server/lib/site-config-schema'
+import type { SidebarCardKey, SiteConfig } from '@server/lib/site-config-schema'
 import ColorField from '../../components/form/ColorField.vue'
 import IconImageField from '../../components/form/IconImageField.vue'
 import LinkListEditor from '../../components/form/LinkListEditor.vue'
 import BadgeListEditor from '../../components/form/BadgeListEditor.vue'
 import PlaylistEditor from '../../components/form/PlaylistEditor.vue'
+import { useUnsavedGuard } from '../../composables/useUnsavedGuard'
+import { extractErrorMessage, frontUrl, getStableKey } from '../../lib/format'
 import { api } from '../../server'
 
 type GradientPreset = 'rainbow' | 'accent' | 'sunset' | 'ocean' | 'aurora' | 'candy' | 'mtf' | 'mtf-soft'
@@ -582,6 +625,35 @@ function createDefaultForm() {
   }
 }
 
+type SettingForm = ReturnType<typeof createDefaultForm>
+
+/** 仅提取站点设置页管理的配置切片，避免覆盖个人页或评论审核配置 */
+function pickSettingSlice(data: SiteConfig): SettingForm {
+  return {
+    siteName: data.siteName,
+    nickname: data.nickname,
+    avatarUrl: data.avatarUrl,
+    description: data.description,
+    footerText: data.footerText,
+    customHtml: data.customHtml,
+    renderUi: {
+      hero: data.renderUi.hero,
+      nav: data.renderUi.nav,
+      footer: data.renderUi.footer,
+      sidebar: data.renderUi.sidebar,
+      pages: {
+        archive: data.renderUi.pages.archive,
+      },
+      messages: data.renderUi.messages,
+      theme: {
+        accent: THEME_ACCENT_HEX.test(data.renderUi.theme?.accent)
+          ? data.renderUi.theme.accent
+          : DEFAULT_THEME_ACCENT,
+      },
+    },
+  }
+}
+
 const loading = ref(false)
 const loadFailed = ref(false)
 const saving = ref(false)
@@ -589,13 +661,18 @@ const saveResult = ref<'ok' | 'fail' | null>(null)
 const tab = ref('basic')
 let saveResultTimer: ReturnType<typeof setTimeout> | undefined
 
+const form = ref<SettingForm>(createDefaultForm())
+const savedSnapshot = ref(JSON.stringify(createDefaultForm()))
+
+const isDirty = computed(() => !loading.value && !loadFailed.value && JSON.stringify(form.value) !== savedSnapshot.value)
+
+useUnsavedGuard(isDirty, '站点设置存在尚未保存的更改，确定要离开吗？')
+
 const saveResultColor = computed(() => {
   if (saveResult.value === 'ok') return 'success'
   if (saveResult.value === 'fail') return 'error'
   return 'primary'
 })
-
-const form = ref(createDefaultForm())
 
 // 与 render/src/components/Footer.scss 中的 .footer-gradient-bar 各 preset 保持一致
 const gradientPresetCss = computed<Record<GradientPreset, string>>(() => ({
@@ -612,23 +689,30 @@ const gradientPresetCss = computed<Record<GradientPreset, string>>(() => ({
     'linear-gradient(90deg, #5bcefa 0%, #8fbdf9 30%, #c9b6f0 50%, #f0aed0 70%, #f5a9b8 100%)',
 }))
 
-onMounted(async () => {
+async function load() {
   loading.value = true
-  const res = await api['site-config'].$get()
-  if (res.ok) {
-    const data = await res.json()
-    data.renderUi.theme = {
-      accent: THEME_ACCENT_HEX.test(data.renderUi.theme?.accent)
-        ? data.renderUi.theme.accent
-        : DEFAULT_THEME_ACCENT,
+  try {
+    const res = await api['site-config'].$get()
+    if (res.ok) {
+      const data = (await res.json()) as SiteConfig
+      const slice = pickSettingSlice(data)
+      form.value = slice
+      savedSnapshot.value = JSON.stringify(slice)
+      loadFailed.value = false
+    } else {
+      loadFailed.value = true
     }
-    form.value = data
-    loadFailed.value = false
-  } else {
+  } catch {
     loadFailed.value = true
+  } finally {
+    loading.value = false
   }
-  loading.value = false
-})
+}
+
+function resetForm() {
+  form.value = JSON.parse(savedSnapshot.value) as SettingForm
+  toast.info('已撤销未保存的修改')
+}
 
 function addYearImage() {
   form.value.renderUi.pages.archive.yearImages.push({ year: '', imageUrl: '' })
@@ -639,35 +723,68 @@ function removeYearImage(index: number) {
 }
 
 async function save() {
-  if (saving.value) return
+  if (saving.value || loading.value || loadFailed.value) return
   saving.value = true
   clearTimeout(saveResultTimer)
   saveResult.value = null
+
   const accent = form.value.renderUi.theme?.accent ?? ''
   const hex6 = accent.match(/^#([0-9a-fA-F]{6})(?:[0-9a-fA-F]{2})?$/)
   form.value.renderUi.theme = {
     accent: hex6 ? `#${hex6[1]}` : DEFAULT_THEME_ACCENT,
   }
-  const res = await api['site-config'].$put({ json: form.value })
-  saving.value = false
-  saveResult.value = res.ok ? 'ok' : 'fail'
-  if (res.ok) toast.success('站点设置已保存')
-  else toast.error('保存失败')
-  saveResultTimer = setTimeout(() => { saveResult.value = null }, 2000)
+
+  try {
+    const res = await api['site-config'].$put({ json: form.value })
+    if (res.ok) {
+      const updated = (await res.json()) as SiteConfig
+      const slice = pickSettingSlice(updated)
+      form.value = slice
+      savedSnapshot.value = JSON.stringify(slice)
+      saveResult.value = 'ok'
+      toast.success('站点设置已保存')
+    } else {
+      saveResult.value = 'fail'
+      toast.error(await extractErrorMessage(res, '保存失败'))
+    }
+  } catch {
+    saveResult.value = 'fail'
+    toast.error('网络异常，保存失败')
+  } finally {
+    saving.value = false
+    saveResultTimer = setTimeout(() => { saveResult.value = null }, 2000)
+  }
 }
 
 function onKeydown(e: KeyboardEvent) {
-  if ((e.ctrlKey || e.metaKey) && e.key === 's') {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
     e.preventDefault()
     save()
   }
 }
 
-onMounted(() => window.addEventListener('keydown', onKeydown))
-onUnmounted(() => window.removeEventListener('keydown', onKeydown))
+onMounted(() => {
+  load()
+  window.addEventListener('keydown', onKeydown)
+})
+onUnmounted(() => {
+  clearTimeout(saveResultTimer)
+  window.removeEventListener('keydown', onKeydown)
+})
 </script>
 
 <style scoped>
+.save-fab {
+  position: fixed;
+  right: 28px;
+  bottom: 28px;
+  z-index: 10;
+}
+
+.setting-window {
+  max-width: 960px;
+}
+
 .section-header {
   margin-bottom: 12px;
 }
@@ -687,5 +804,12 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 .code-input :deep(textarea) {
   font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
   font-size: 13px;
+}
+
+@media (max-width: 600px) {
+  .save-fab {
+    right: 16px;
+    bottom: 16px;
+  }
 }
 </style>

@@ -228,18 +228,23 @@ function groupIconUrl(group: IconGroup) {
 
 async function loadPacks() {
   loading.value = true
-  const res = await api['icon-packs'].$get()
-  if (res.ok) {
-    const list = await res.json()
-    installedPacks.value = list.filter((p) => p.installed).map((p) => p.name)
-    currentPack.value =
-      props.pack && installedPacks.value.includes(props.pack)
-        ? props.pack
-        : installedPacks.value[0] ?? null
-  }
-  if (currentPack.value) {
-    await loadIcons()
-  } else {
+  try {
+    const res = await api['icon-packs'].$get()
+    if (res.ok) {
+      const list = await res.json()
+      installedPacks.value = list.filter((p) => p.installed).map((p) => p.name)
+      currentPack.value =
+        props.pack && installedPacks.value.includes(props.pack)
+          ? props.pack
+          : installedPacks.value[0] ?? null
+    }
+    if (currentPack.value) {
+      await loadIcons()
+    } else {
+      icons.value = []
+      loading.value = false
+    }
+  } catch {
     icons.value = []
     loading.value = false
   }
@@ -248,22 +253,28 @@ async function loadPacks() {
 async function loadIcons() {
   if (!currentPack.value) return
   loading.value = true
-  const res = await api['icon-packs'][':name'].icons.$get({
-    param: { name: currentPack.value },
-    query: currentGroup.value ? { group: currentGroup.value } : {},
-  })
-  if (res.ok) {
-    const data = await res.json()
-    groups.value = 'groups' in data ? data.groups : []
-    icons.value = 'icons' in data ? data.icons : []
-    currentSize.value = 'size' in data ? data.size : 'sm'
-  } else {
+  try {
+    const res = await api['icon-packs'][':name'].icons.$get({
+      param: { name: currentPack.value },
+      query: currentGroup.value ? { group: currentGroup.value } : {},
+    })
+    if (res.ok) {
+      const data = await res.json()
+      groups.value = 'groups' in data ? data.groups : []
+      icons.value = 'icons' in data ? data.icons : []
+      currentSize.value = 'size' in data ? data.size : 'sm'
+    } else {
+      groups.value = []
+      icons.value = []
+      currentSize.value = 'sm'
+    }
+  } catch {
     groups.value = []
     icons.value = []
-    currentSize.value = 'sm'
+  } finally {
+    resetDisplay()
+    loading.value = false
   }
-  resetDisplay()
-  loading.value = false
 }
 
 function onPackChange() {

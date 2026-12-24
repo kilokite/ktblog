@@ -6,25 +6,40 @@
     @update:model-value="emit('update:modelValue', $event ?? '')"
   >
     <template v-if="previewUrl" #prepend-inner>
-      <img class="field-preview" :src="previewUrl" alt="" />
+      <img
+        v-if="!imgError"
+        class="field-preview"
+        :src="previewUrl"
+        alt=""
+        @error="imgError = true"
+      />
+      <v-icon v-else size="18" class="text-medium-emphasis mr-1">mdi-image-broken-variant</v-icon>
     </template>
     <template #append-inner>
-      <v-btn
-        icon="mdi-emoticon-outline"
-        size="x-small"
-        variant="text"
-        title="选择图标"
-        @mousedown.stop.prevent
-        @click.stop="showIconSelector = true"
-      />
-      <v-btn
-        icon="mdi-image-outline"
-        size="x-small"
-        variant="text"
-        title="选择图片"
-        @mousedown.stop.prevent
-        @click.stop="showImageSelector = true"
-      />
+      <v-tooltip text="从图标包选择" location="top">
+        <template #activator="{ props: tip }">
+          <v-btn
+            v-bind="tip"
+            icon="mdi-emoticon-outline"
+            size="x-small"
+            variant="text"
+            @mousedown.stop.prevent
+            @click.stop="showIconSelector = true"
+          />
+        </template>
+      </v-tooltip>
+      <v-tooltip text="从图床选择或上传" location="top">
+        <template #activator="{ props: tip }">
+          <v-btn
+            v-bind="tip"
+            icon="mdi-image-outline"
+            size="x-small"
+            variant="text"
+            @mousedown.stop.prevent
+            @click.stop="showImageSelector = true"
+          />
+        </template>
+      </v-tooltip>
     </template>
   </v-text-field>
 
@@ -33,7 +48,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { resolveAssetUrl } from '../../server'
 import IconSelector from '../selector/IconSelector.vue'
 import ImageSelector, { type ImageItem } from '../selector/ImageSelector.vue'
@@ -52,9 +67,14 @@ const emit = defineEmits<{
 
 const showIconSelector = ref(false)
 const showImageSelector = ref(false)
+const imgError = ref(false)
 
 /** 当前值的预览地址 */
 const previewUrl = computed(() => resolveAssetUrl(props.modelValue))
+
+watch(previewUrl, () => {
+  imgError.value = false
+})
 
 function onIconSelect(icon: { url: string }) {
   emit('update:modelValue', icon.url)
