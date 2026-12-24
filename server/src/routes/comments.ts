@@ -43,6 +43,19 @@ const statusSchema = z.object({
   status: z.enum([CommentStatus.PENDING, CommentStatus.APPROVED]),
 })
 
+const batchStatusSchema = z.object({
+  ids: z.array(z.string().min(1)).min(1),
+  status: z.enum([CommentStatus.PENDING, CommentStatus.APPROVED]),
+})
+
+const batchDeleteSchema = z.object({
+  ids: z.array(z.string().min(1)).min(1),
+})
+
+const adminReplySchema = z.object({
+  content: z.string().trim().min(1).max(5000),
+})
+
 const publicCommentSelect = {
   id: true,
   name: true,
@@ -104,14 +117,26 @@ const comments = new Hono()
     const page = Math.max(1, Number(c.req.query('page') ?? 1))
     const size = Math.min(100, Math.max(1, Number(c.req.query('size') ?? 20)))
     const requestedStatus = c.req.query('status')
+    const search = c.req.query('search')?.trim()
+    const postId = c.req.query('postId') || undefined
     const status =
       requestedStatus === CommentStatus.PENDING ||
       requestedStatus === CommentStatus.APPROVED
         ? requestedStatus
         : undefined
-    const where = status ? { status } : {}
+    const where = {
+      ...(status && { status }),
+      ...(postId && { postId }),
+      ...(search && {
+        OR: [
+          { content: { contains: search } },
+          { name: { contains: search } },
+          { email: { contains: search } },
+        ],
+      }),
+    }
 
-    const [items, total] = await Promise.all([
+    const [items, total, pendingCount] = await Promise.all([
       prisma.comment.findMany({
         where,
         include: {
@@ -123,9 +148,10 @@ const comments = new Hono()
         take: size,
       }),
       prisma.comment.count({ where }),
+      prisma.comment.count({ where: { status: CommentStatus.PENDING } }),
     ])
 
-    return c.json({ comments: items, total, page, size })
+    return c.json({ comments: items, total, pendingCount, page, size })
   })
   .get(
     '/',
@@ -201,6 +227,71 @@ const comments = new Hono()
     })
     return c.json(toPublicComment(comment), 201)
   })
+  .put(
+    '/batch-status',
+    authMiddleware,
+    zValidator('json', batchStatusSchema),
+    async (c) => {
+      const { ids, status } = c.req.valid('json')
+      const result = await prisma.comment.updateMany({
+        where: { id: { in: ids } },
+        data: { status },
+      })
+      return c.json({ count: result.count })
+    },
+  )
+  .delete(
+    '/batch',
+    authMiddleware,
+    zValidator('json', batchDeleteSchema),
+    async (c) => {
+      const { ids } = c.req.valid('json')
+      const allIds = new Set<string>()
+      for (const id of ids) {
+        for (const treeId of await collectCommentTreeIds(id)) {
+          allIds.add(treeId)
+        }
+      }
+      const result = await prisma.comment.deleteMany({
+        where: { id: { in: Array.from(allIds) } },
+      })
+      return c.json({ count: result.count })
+    },
+  )
+  .post(
+    '/:id/reply',
+    authMiddleware,
+    zValidator('json', adminReplySchema),
+    async (c) => {
+      const parentId = c.req.param('id')
+      const { content } = c.req.valid('json')
+      const target = await prisma.comment.findUnique({
+        where: { id: parentId },
+        select: { id: true, postId: true },
+      })
+      if (!target) return c.json({ error: '评论不存在' }, 404)
+
+      const user = c.get('user')
+      const config = await getSiteConfig()
+      const replyName = user.displayName || config.nickname || user.username
+
+      const created = await prisma.comment.create({
+        data: {
+          postId: target.postId,
+          parentId: target.id,
+          name: replyName,
+          email: user.email || null,
+          content,
+          status: CommentStatus.APPROVED,
+        },
+        include: {
+          post: { select: { id: true, title: true, slug: true } },
+          parent: { select: { id: true, name: true, content: true } },
+        },
+      })
+      return c.json(created, 201)
+    },
+  )
   .put(
     '/:id/status',
     authMiddleware,
