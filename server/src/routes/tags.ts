@@ -5,11 +5,20 @@ import { prisma } from '../lib/prisma.js'
 import { authMiddleware } from '../middleware/auth.js'
 
 const body = z.object({
-  name: z.string().min(1),
-  slug: z.string().min(1),
+  name: z.string().trim().min(1),
+  slug: z.string().trim().min(1),
   // 展示颜色（hex），空字符串表示未设置，存储为 null
   color: z.string().max(32).optional(),
 })
+
+function isUniqueViolation(err: unknown): boolean {
+  return (
+    typeof err === 'object' &&
+    err !== null &&
+    'code' in err &&
+    (err as { code?: string }).code === 'P2002'
+  )
+}
 
 const tags = new Hono()
   .get('/', async (c) => {
@@ -24,21 +33,35 @@ const tags = new Hono()
   })
   .post('/', authMiddleware, zValidator('json', body), async (c) => {
     const data = c.req.valid('json')
-    const tag = await prisma.tag.create({
-      data: { ...data, color: data.color || null },
-    })
-    return c.json(tag, 201)
+    try {
+      const tag = await prisma.tag.create({
+        data: { ...data, color: data.color || null },
+      })
+      return c.json(tag, 201)
+    } catch (err) {
+      if (isUniqueViolation(err)) {
+        return c.json({ error: '标签名称或 Slug 已存在' }, 409)
+      }
+      throw err
+    }
   })
   .put('/:id', authMiddleware, zValidator('json', body.partial()), async (c) => {
     const data = c.req.valid('json')
-    const tag = await prisma.tag.update({
-      where: { id: c.req.param('id') },
-      data: {
-        ...data,
-        color: data.color === undefined ? undefined : data.color || null,
-      },
-    })
-    return c.json(tag)
+    try {
+      const tag = await prisma.tag.update({
+        where: { id: c.req.param('id') },
+        data: {
+          ...data,
+          color: data.color === undefined ? undefined : data.color || null,
+        },
+      })
+      return c.json(tag)
+    } catch (err) {
+      if (isUniqueViolation(err)) {
+        return c.json({ error: '标签名称或 Slug 已存在' }, 409)
+      }
+      throw err
+    }
   })
   .delete('/:id', authMiddleware, async (c) => {
     await prisma.tag.delete({ where: { id: c.req.param('id') } })

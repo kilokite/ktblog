@@ -5,10 +5,19 @@ import { prisma } from '../lib/prisma.js'
 import { authMiddleware } from '../middleware/auth.js'
 
 const body = z.object({
-  title: z.string().min(1),
-  slug: z.string().min(1).max(180),
+  title: z.string().trim().min(1),
+  slug: z.string().trim().min(1).max(180),
   description: z.string().max(512).optional(),
 })
+
+function isUniqueViolation(err: unknown): boolean {
+  return (
+    typeof err === 'object' &&
+    err !== null &&
+    'code' in err &&
+    (err as { code?: string }).code === 'P2002'
+  )
+}
 
 const addPostBody = z.object({
   postId: z.string().min(1),
@@ -53,10 +62,17 @@ const series = new Hono()
   })
   .post('/', authMiddleware, zValidator('json', body), async (c) => {
     const data = c.req.valid('json')
-    const item = await prisma.series.create({
-      data: { ...data, description: data.description || null },
-    })
-    return c.json(item, 201)
+    try {
+      const item = await prisma.series.create({
+        data: { ...data, description: data.description || null },
+      })
+      return c.json(item, 201)
+    } catch (err) {
+      if (isUniqueViolation(err)) {
+        return c.json({ error: '系列 Slug 已存在' }, 409)
+      }
+      throw err
+    }
   })
   .post('/:id/posts', authMiddleware, zValidator('json', addPostBody), async (c) => {
     const seriesId = c.req.param('id')
@@ -102,14 +118,21 @@ const series = new Hono()
   })
   .put('/:id', authMiddleware, zValidator('json', body.partial()), async (c) => {
     const data = c.req.valid('json')
-    const item = await prisma.series.update({
-      where: { id: c.req.param('id') },
-      data: {
-        ...data,
-        description: data.description === undefined ? undefined : data.description || null,
-      },
-    })
-    return c.json(item)
+    try {
+      const item = await prisma.series.update({
+        where: { id: c.req.param('id') },
+        data: {
+          ...data,
+          description: data.description === undefined ? undefined : data.description || null,
+        },
+      })
+      return c.json(item)
+    } catch (err) {
+      if (isUniqueViolation(err)) {
+        return c.json({ error: '系列 Slug 已存在' }, 409)
+      }
+      throw err
+    }
   })
   .delete('/:id', authMiddleware, async (c) => {
     const id = c.req.param('id')
