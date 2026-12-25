@@ -1,5 +1,6 @@
 import { createContext, useContext } from 'solid-js'
 import type { JSX } from 'solid-js'
+import { isServer } from 'solid-js/web'
 import { hc } from 'hono/client'
 import type { ApiType } from '@server/routes'
 
@@ -14,14 +15,7 @@ export function useApi() {
 }
 
 export function createApiClient(fetchFn?: typeof globalThis.fetch) {
-  let baseUrl: string
-  if (typeof window === 'undefined') {
-    baseUrl = 'http://localhost/api'
-  } else if (import.meta.env.DEV) {
-    baseUrl = 'http://localhost:3000/api'
-  } else {
-    baseUrl = `${window.location.origin}/api`
-  }
+  const baseUrl = isServer ? 'http://localhost/api' : `${window.location.origin}/api`
   return hc<ApiType>(baseUrl, fetchFn ? { fetch: fetchFn } : {})
 }
 

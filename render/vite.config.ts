@@ -24,11 +24,19 @@ function replaceLucideIcon(): Plugin {
 
 export default defineConfig(({ isSsrBuild }) => ({
   plugins: [replaceLucideIcon(), solid({ ssr: true })],
+  server: {
+    proxy: {
+      '/api': 'http://localhost:3000',
+      '/icon-packs': 'http://localhost:3000',
+    },
+  },
   ssr: {
     noExternal: ['lucide-solid'],
   },
   build: {
+    outDir: isSsrBuild ? 'dist/server' : 'dist/client',
+    copyPublicDir: !isSsrBuild,
     cssCodeSplit: false,
-    emptyOutDir: !isSsrBuild,
+    emptyOutDir: true,
   },
 }))

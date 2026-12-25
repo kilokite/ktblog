@@ -78,11 +78,11 @@ export function SiteConfigProvider(props: {
 }) {
   const api = useApi()
   const empty = createEmptySiteConfig()
-  // SSR：服务端会传入 initialConfig，这里直接使用，不会发起网络请求。
-  // CSR hydrate：initialConfig 为空，组件挂载后会请求一次 /site-config。
+  // SSR：服务端会传入 initialConfig 并由 Solid 序列化到 _$HY.r。
+  // 客户端水合：优先从 _$HY.r 同步复用服务端配置；仅纯 CSR 场景才会请求 /site-config。
   const [siteConfig] = createResource(
     async () => {
-      if (typeof window === 'undefined' && props.initialConfig) {
+      if (isServer && props.initialConfig) {
         return props.initialConfig
       }
       const res = await api['site-config'].$get()

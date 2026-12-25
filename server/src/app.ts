@@ -23,8 +23,10 @@ const app = new Hono()
 app.use('*', cors())
 
 app.use('/assets/*', serveStatic({ root: distDir }))
+app.get('/assets/*', (c) => c.notFound())
 app.use('/favicon.svg', serveStatic({ root: distDir }))
 app.use('/icons.svg', serveStatic({ root: distDir }))
+app.use('/avatar.png', serveStatic({ root: distDir }))
 
 /**
  * 返回图标包内的图标文件，segments 为包名后的路径段（文件名，或分组名 + 文件名）。

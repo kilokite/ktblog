@@ -23,7 +23,7 @@ const app = () => (
   </ApiProvider>
 )
 
-if (root.childNodes.length > 0) {
+if ('_$HY' in window && root.childNodes.length > 0) {
   hydrate(app, root)
 } else {
   render(app, root)

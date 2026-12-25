@@ -1,15 +1,31 @@
+const SITE_TZ_OFFSET_MS = 8 * 60 * 60 * 1000
+
+/**
+ * 将时间戳或 ISO 日期字符串拆解为东八区（UTC+8）的年月日时分，
+ * 避免 SSR 与客户端因运行环境时区不同产生水合文本或分组差异。
+ * @param raw ISO 日期字符串、毫秒时间戳或 Date 对象
+ * @returns 东八区年月日时分数值对象
+ */
+export function getSiteDateParts(raw: string | number | Date) {
+  const ts =
+    raw instanceof Date ? raw.getTime() : typeof raw === 'number' ? raw : Date.parse(raw)
+  const d = new Date(ts + SITE_TZ_OFFSET_MS)
+  return {
+    year: d.getUTCFullYear(),
+    month: d.getUTCMonth() + 1,
+    day: d.getUTCDate(),
+    hours: d.getUTCHours(),
+    minutes: d.getUTCMinutes(),
+  }
+}
+
 /**
  * 将符号字段解析为图标地址。
- * 这很不优雅哈哈
- * AISHIT
  * @param symbol 符号值，图标固定链接（/icon-packs/ 开头）或普通文字
- * @returns 图标的完整 URL；非图标链接时返回 null
+ * @returns 图标 URL；非图标链接时返回 null
  */
 export function symbolIconUrl(symbol: string) {
   if (!symbol.startsWith('/icon-packs/')) return null
-  if (typeof window !== 'undefined' && import.meta.env.DEV) {
-    return `http://localhost:3000${symbol}`
-  }
   return symbol
 }
 
@@ -31,15 +47,12 @@ export function symbolIconSize(symbol: string): 'sm' | 'lg' {
  * @returns 如 `1,234`
  */
 export function fmtCount(count: number) {
-  return count.toLocaleString('zh-CN')
+  return String(Math.trunc(count)).replace(/\B(?=(\d{3})+(?!\d))/g, ',')
 }
 
 export function fmtDate(raw: string) {
-  const d = new Date(raw)
-  const y = d.getFullYear()
-  const m = String(d.getMonth() + 1).padStart(2, '0')
-  const day = String(d.getDate()).padStart(2, '0')
-  return `${y} / ${m} / ${day}`
+  const { year, month, day } = getSiteDateParts(raw)
+  return `${year} / ${String(month).padStart(2, '0')} / ${String(day).padStart(2, '0')}`
 }
 
 /**
@@ -48,8 +61,8 @@ export function fmtDate(raw: string) {
  * @returns 中文年月日文本
  */
 export function fmtDateCN(raw: string) {
-  const d = new Date(raw)
-  return `${d.getFullYear()} 年 ${d.getMonth() + 1} 月 ${d.getDate()} 日`
+  const { year, month, day } = getSiteDateParts(raw)
+  return `${year} 年 ${month} 月 ${day} 日`
 }
 
 /**
@@ -58,14 +71,14 @@ export function fmtDateCN(raw: string) {
  * @returns 如 `08/22 21:04` 或 `2025/08/22`
  */
 export function fmtCommentTime(raw: string) {
-  const d = new Date(raw)
-  const m = String(d.getMonth() + 1).padStart(2, '0')
-  const day = String(d.getDate()).padStart(2, '0')
-  if (d.getFullYear() !== new Date().getFullYear()) {
-    return `${d.getFullYear()}/${m}/${day}`
+  const { year, month, day, hours, minutes } = getSiteDateParts(raw)
+  const m = String(month).padStart(2, '0')
+  const d = String(day).padStart(2, '0')
+  if (year !== getSiteDateParts(Date.now()).year) {
+    return `${year}/${m}/${d}`
   }
-  const hm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
-  return `${m}/${day} ${hm}`
+  const hm = `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`
+  return `${m}/${d} ${hm}`
 }
 
 /**

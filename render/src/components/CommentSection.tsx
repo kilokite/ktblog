@@ -5,6 +5,7 @@ import {
   createSignal,
   For,
   onCleanup,
+  onMount,
   Show,
   Suspense,
   type Resource,
@@ -274,10 +275,9 @@ function CommentSkeleton() {
 
 export default function CommentSection(props: { postId: string }) {
   const api = useApi()
-  const profile = loadProfile()
-  const [name, setName] = createSignal(profile.name)
-  const [email, setEmail] = createSignal(profile.email)
-  const [website, setWebsite] = createSignal(profile.website)
+  const [name, setName] = createSignal('')
+  const [email, setEmail] = createSignal('')
+  const [website, setWebsite] = createSignal('')
   const [content, setContent] = createSignal('')
   const [replyTo, setReplyTo] = createSignal<CommentItem | null>(null)
   const [confirming, setConfirming] = createSignal(false)
@@ -291,6 +291,13 @@ export default function CommentSection(props: { postId: string }) {
   let textareaEl: HTMLTextAreaElement | undefined
   let nameEl: HTMLInputElement | undefined
   let sectionEl: HTMLElement | undefined
+
+  onMount(() => {
+    const profile = loadProfile()
+    if (profile.name) setName(profile.name)
+    if (profile.email) setEmail(profile.email)
+    if (profile.website) setWebsite(profile.website)
+  })
 
   function clearInvalid(field: FieldKey) {
     setInvalid((current) => {
