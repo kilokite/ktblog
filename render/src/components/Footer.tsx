@@ -3,12 +3,13 @@ import { A } from '@solidjs/router'
 import { useSiteConfig } from '../lib/site-config'
 import './Footer.scss'
 
-export default function Footer() {
+export default function Footer(props: { ref?: (el: HTMLElement) => void }) {
 	const siteConfig = useSiteConfig()
 	const footer = createMemo(() => siteConfig().renderUi.footer)
 
 	return (
 		<footer
+			ref={props.ref}
 			class="site-footer"
 			classList={{ 'site-footer--with-bar': footer().gradientBar.enabled }}
 		>

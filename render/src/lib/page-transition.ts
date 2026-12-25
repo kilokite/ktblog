@@ -124,39 +124,73 @@ function isContentReady(el: HTMLElement): boolean {
   return true
 }
 
+interface FooterSnapshot {
+  top: number
+  left: number
+  width: number
+  height: number
+  viewportH: number
+}
+
 /**
- * 监听客户端路由 pathname 变化，为主内容区提供：
+ * 采集页脚在当前视口中的视觉几何快照（含进行中的 transform 偏移）。
+ * @param el 页脚或正在退场的页脚幽灵元素
+ * @returns 页脚几何与当前视口高度
+ */
+function snapshotFooter(el: HTMLElement): FooterSnapshot {
+  const rect = el.getBoundingClientRect()
+  return {
+    top: rect.top,
+    left: rect.left,
+    width: rect.width,
+    height: rect.height,
+    viewportH: window.innerHeight,
+  }
+}
+
+/**
+ * 监听客户端路由 pathname 变化，为主内容区与页脚提供：
  * 1. 切换前对旧内容做底层柔和交叉淡出（消除空白帧闪烁）；
- * 2. 异步冷加载期间锁定容器最小高度（防止底部 Footer 一瞬间跳进视口）；
- * 3. 新内容真正就绪后仅执行一次方向化入场动画与轻度卡片级联（杜绝二次闪烁）。
+ * 2. 异步冷加载期间锁定容器最小高度（防止页脚在骨架屏阶段提前跳进视口）；
+ * 3. 新内容就绪后立即释放高度锁，为内容播一次方向化入场，并为页脚做 FLIP 进出场过渡。
  * @param getEl 获取主内容容器元素（.site-main / .page-stage）
  * @param getWrap 获取主内容外层定位包裹容器（.site-main-wrap / .page-stage-wrap）
+ * @param getFooter 获取全局页脚元素（.site-footer）
  */
 export function usePageTransition(
   getEl: () => HTMLElement | undefined,
   getWrap: () => HTMLElement | undefined,
+  getFooter?: () => HTMLElement | undefined,
 ) {
   const location = useLocation()
   let computedPrev = untrack(() => location.pathname)
   let effectPrev = computedPrev
   let activeAnims: Animation[] = []
+  let activeFooterAnim: Animation | null = null
   let activeGhost: HTMLElement | null = null
+  let activeFooterGhost: HTMLElement | null = null
   let lockedWrap: HTMLElement | null = null
   let revealObserver: MutationObserver | null = null
   let revealTimer: ReturnType<typeof setTimeout> | undefined
-  let unlockTimer: ReturnType<typeof setTimeout> | undefined
   let pendingGhost: { clone: HTMLElement; height: number; wrap: HTMLElement } | null = null
+  let pendingFooter: FooterSnapshot | null = null
 
   function clearGhost() {
     activeGhost?.remove()
     activeGhost = null
   }
 
+  function clearFooterGhost() {
+    activeFooterGhost?.remove()
+    activeFooterGhost = null
+  }
+
+  function clearFooterAnim() {
+    activeFooterAnim?.cancel()
+    activeFooterAnim = null
+  }
+
   function releaseHeightLock() {
-    if (unlockTimer !== undefined) {
-      clearTimeout(unlockTimer)
-      unlockTimer = undefined
-    }
     if (lockedWrap) {
       lockedWrap.style.minHeight = ''
       lockedWrap = null
@@ -176,8 +210,88 @@ export function usePageTransition(
     stopReveal()
     for (const anim of activeAnims) anim.cancel()
     activeAnims = []
+    clearFooterAnim()
     clearGhost()
+    clearFooterGhost()
     releaseHeightLock()
+  }
+
+  /**
+   * 在页面高度变化导致页脚位置跳变时，执行可打断的页脚 FLIP 进场或固定浮层退场。
+   * @param footer 页脚元素
+   * @param prev 切换前或解锁前采集的页脚视觉快照
+   */
+  function animateFooterTransition(
+    footer: HTMLElement | undefined,
+    prev: FooterSnapshot | null,
+  ) {
+    if (!footer || !prev || typeof footer.animate !== 'function') return
+    clearFooterAnim()
+    clearFooterGhost()
+
+    const next = footer.getBoundingClientRect()
+    const vh = window.innerHeight
+    const zoom = getRootZoom()
+    const wasVisible = prev.top < prev.viewportH - 1
+    const isVisible = next.top < vh - 1
+
+    if (!wasVisible && !isVisible) return
+
+    if (isVisible) {
+      const startTop = wasVisible ? prev.top : vh
+      const dyScreen = startTop - next.top
+      if (Math.abs(dyScreen) < 1) return
+      const anim = footer.animate(
+        [
+          { transform: `translate3d(0, ${dyScreen / zoom}px, 0)` },
+          { transform: 'translate3d(0, 0, 0)' },
+        ],
+        { duration: 500, easing: APPLE_FLUID },
+      )
+      activeFooterAnim = anim
+      const finish = () => {
+        if (activeFooterAnim === anim) activeFooterAnim = null
+      }
+      anim.onfinish = finish
+      anim.oncancel = finish
+      return
+    }
+
+    // 页脚原本在视口内（离开短页），新页面将其推到视口下方时，用固定快照平滑向下滑出
+    const exitScreen = vh - prev.top
+    if (exitScreen < 2) return
+    const ghost = footer.cloneNode(true) as HTMLElement
+    ghost.setAttribute('aria-hidden', 'true')
+    ghost.setAttribute('inert', '')
+    Object.assign(ghost.style, {
+      position: 'fixed',
+      top: `${prev.top / zoom}px`,
+      left: `${prev.left / zoom}px`,
+      width: `${prev.width / zoom}px`,
+      margin: '0',
+      pointerEvents: 'none',
+      zIndex: '2',
+    })
+    document.body.appendChild(ghost)
+    activeFooterGhost = ghost
+
+    if (typeof ghost.animate !== 'function') {
+      clearFooterGhost()
+      return
+    }
+    const anim = ghost.animate(
+      [
+        { transform: 'translate3d(0, 0, 0)', opacity: 1 },
+        { transform: `translate3d(0, ${exitScreen / zoom}px, 0)`, opacity: 0 },
+      ],
+      { duration: 280, easing: APPLE_FLUID, fill: 'forwards' },
+    )
+    const cleanup = () => {
+      if (activeFooterGhost === ghost) activeFooterGhost = null
+      ghost.remove()
+    }
+    anim.onfinish = cleanup
+    anim.oncancel = cleanup
   }
 
   function playEnterOnce(el: HTMLElement, spec: PageTransition) {
@@ -221,7 +335,7 @@ export function usePageTransition(
     }
   }
 
-  // 在 Solid 卸载旧路由前的纯计算阶段同步记录导航状态并抓取旧页面快照与高度
+  // 在 Solid 卸载旧路由前的纯计算阶段同步记录导航状态并抓取旧页面与页脚快照
   createComputed(() => {
     const to = location.pathname
     const from = computedPrev
@@ -230,7 +344,10 @@ export function usePageTransition(
     navigated = true
 
     if (prefersReducedMotion()) return
-    // 同为侧栏页互切时在 .site-main-wrap 内做底层交叉淡出与高度锁定
+    const footer = getFooter?.()
+    pendingFooter = footer ? snapshotFooter(activeFooterGhost ?? footer) : null
+
+    // 同为侧栏页互切时在 .site-main-wrap 内做底层交叉淡出与冷加载高度锁定
     const sameShell = from !== '/profile' && to !== '/profile'
     const el = getEl()
     const wrap = getWrap()
@@ -249,21 +366,20 @@ export function usePageTransition(
     if (from === to) return
 
     const snapshot = pendingGhost
+    const footerSnapshot = pendingFooter
     pendingGhost = null
+    pendingFooter = null
     cancelAll()
     if (prefersReducedMotion()) return
 
     const el = getEl()
     const wrap = getWrap()
+    const footer = getFooter?.()
     const spec = resolvePageTransition(from, to)
     if (!el || !spec) return
 
-    // 1. 若有旧页快照且仍在同一壳层：锁定最小高度防 Footer 上跳，同时在底层柔和淡出旧内容
+    // 1. 若有旧页快照且仍在同一壳层：在底层柔和淡出旧内容
     if (snapshot && wrap && snapshot.wrap === wrap) {
-      const minH = Math.max(snapshot.height, Math.round(window.innerHeight * 0.65))
-      wrap.style.minHeight = `${minH}px`
-      lockedWrap = wrap
-
       const ghost = snapshot.clone
       ghost.className = 'page-exit-ghost'
       ghost.setAttribute('aria-hidden', 'true')
@@ -301,28 +417,41 @@ export function usePageTransition(
       }
     }
 
-    // 2. 命中缓存（内容已同步就绪）：立刻播一次入场，并在旧页淡出后释放高度锁
+    // 2. 命中缓存（内容已同步就绪）：不锁高度，直接播入场并平滑过渡页脚
     if (isContentReady(el)) {
       playEnterOnce(el, spec)
-      if (lockedWrap) {
-        unlockTimer = setTimeout(releaseHeightLock, 220)
-      }
+      animateFooterTransition(footer, footerSnapshot)
       return
     }
 
-    // 3. 冷加载（正在显示延迟淡入的骨架屏）：不提前播入场，等待真实内容落位后只播这一次
+    // 3. 冷加载（正在显示延迟淡入的骨架屏）：等待真实内容落位期间锁定容器最小高度
+    if (snapshot && wrap && snapshot.wrap === wrap) {
+      const zoom = getRootZoom()
+      const footerWasOffscreen =
+        !footerSnapshot || footerSnapshot.top >= footerSnapshot.viewportH - 1
+      const minH = footerWasOffscreen
+        ? Math.max(snapshot.height, Math.ceil(window.innerHeight / zoom))
+        : snapshot.height
+      wrap.style.minHeight = `${minH}px`
+      lockedWrap = wrap
+    }
+
     revealObserver = new MutationObserver(() => {
       if (!isContentReady(el)) return
       stopReveal()
+      const liveFooter = getFooter?.()
+      const preUnlockFooter = liveFooter ? snapshotFooter(liveFooter) : footerSnapshot
+      releaseHeightLock()
       playEnterOnce(el, spec)
-      if (lockedWrap) {
-        unlockTimer = setTimeout(releaseHeightLock, 220)
-      }
+      animateFooterTransition(liveFooter, preUnlockFooter)
     })
     revealObserver.observe(el, { childList: true, subtree: true, characterData: true })
     revealTimer = setTimeout(() => {
       stopReveal()
+      const liveFooter = getFooter?.()
+      const preUnlockFooter = liveFooter ? snapshotFooter(liveFooter) : footerSnapshot
       releaseHeightLock()
+      animateFooterTransition(liveFooter, preUnlockFooter)
     }, 2000)
   })
 

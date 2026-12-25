@@ -111,13 +111,19 @@ function HeroSection() {
  * 页面主内容区；主站页面共用持久化的 .site-grid + <Sidebar />，
  * 切页动效仅作用于左侧主栏（或个人页主舞台），侧栏卡片由 Sidebar 自行做独立进出场与 FLIP 补位。
  */
-function PageContent(props: ParentProps<{ hasSidebar: boolean }>) {
+function PageContent(
+	props: ParentProps<{
+		hasSidebar: boolean;
+		getFooter: () => HTMLElement | undefined;
+	}>,
+) {
 	let mainWrapEl: HTMLDivElement | undefined;
 	let mainEl: HTMLDivElement | undefined;
 	let stageEl: HTMLDivElement | undefined;
 	usePageTransition(
 		() => (props.hasSidebar ? mainEl : stageEl),
 		() => (props.hasSidebar ? mainWrapEl : undefined),
+		props.getFooter,
 	);
 
 	return (
@@ -147,14 +153,24 @@ export default function App(props: RouteSectionProps) {
 	const location = useLocation();
 	const config = createMemo(() => getLayoutConfig(location.pathname));
 	const hasSidebar = createMemo(() => location.pathname !== "/profile");
+	let footerEl: HTMLElement | undefined;
 
 	return (
 		<PostAsideProvider>
 			<div class={`app-shell ${config().className}`}>
 				<NavBar />
 				<HeroSection />
-				<PageContent hasSidebar={hasSidebar()}>{props.children}</PageContent>
-				<Footer />
+				<PageContent
+					hasSidebar={hasSidebar()}
+					getFooter={() => footerEl}
+				>
+					{props.children}
+				</PageContent>
+				<Footer
+					ref={(el) => {
+						footerEl = el;
+					}}
+				/>
 			</div>
 		</PostAsideProvider>
 	);

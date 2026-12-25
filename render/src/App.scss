@@ -3,6 +3,8 @@
   display: flex;
   flex-direction: column;
   width: 100%;
+  // 裁剪切页期间的页脚 FLIP 位移与退场幽灵溢出，不创建滚动容器以保留 sticky 定位
+  overflow: clip;
 }
 
 .hero {
@@ -241,8 +243,6 @@
   }
 
   .site-footer {
-    position: relative;
-    z-index: 1;
     margin-top: 0;
   }
 
