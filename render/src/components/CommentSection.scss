@@ -132,8 +132,7 @@
 }
 
 .comment-form.is-confirming .comment-submit-icon {
-  transform: rotate(45deg);
-  translate: -4px;
+  transform: translateX(-4px) rotate(45deg);
   transition-duration: .4s;
 }
 
