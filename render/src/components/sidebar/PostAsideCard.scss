@@ -11,16 +11,23 @@
     margin-bottom: 12px;
     padding-bottom: 12px;
     max-height: min(340px, calc(100vh - 260px));
-    // 不显示滚动条：列表由脚本随阅读进度自动滚动
-    overflow-y: hidden;
+    // 视觉上隐藏滚动条，同时支持随阅读进度自动跟随与手动滚轮浏览
+    overflow-y: auto;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
   }
 
   .pa-toc-item {
     /* 容器超高时禁止条目被压缩，否则每行都会被裁切 */
     flex-shrink: 0;
     padding: 5px 10px;
+    font-family: 'Noto Sans SC', var(--sans);
     font-size: 13px;
-    line-height: 1.5;
+    line-height: 20px;
     color: var(--summary-color);
     text-decoration: none;
     overflow: hidden;
@@ -34,7 +41,7 @@
 
     &.active {
       color: var(--accent);
-      font-weight: 600;
+      font-weight: 700;
     }
 
     &.pa-depth-2,

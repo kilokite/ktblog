@@ -29,7 +29,7 @@ export default function PostAsideCard(props: { postId: string; body?: HTMLElemen
   const [progress, setProgress] = createSignal(0)
   const [likes, setLikes] = createSignal<LikeState>()
   const [pending, setPending] = createSignal(false)
-  let tocEl: HTMLElement | undefined
+  const [tocEl, setTocEl] = createSignal<HTMLElement>()
 
   /** 依据当前滚动位置刷新阅读百分比和目录高亮 */
   function update() {
@@ -39,7 +39,7 @@ export default function PostAsideCard(props: { postId: string; body?: HTMLElemen
     const rect = body.getBoundingClientRect()
     const top = rect.top + window.scrollY
     const read = window.scrollY + window.innerHeight - top
-    setProgress(Math.min(100, Math.max(0, Math.round((read / rect.height) * 100))))
+    setProgress(rect.height > 0 ? Math.min(100, Math.max(0, Math.round((read / rect.height) * 100))) : 0)
 
     const line = window.scrollY + SCROLL_OFFSET + 1
     let current = ''
@@ -51,18 +51,41 @@ export default function PostAsideCard(props: { postId: string; body?: HTMLElemen
     setActiveId(current)
   }
 
-  // 目录超高时列表随阅读进度滚动，保持当前项居中（无滚动条，纯自动跟随）
+  // 目录超高时列表随阅读进度滚动，保持当前项居中（隐藏滚动条，同时允许手动滚轮浏览）
   createEffect(() => {
     const id = activeId()
-    if (!id || !tocEl || tocEl.scrollHeight <= tocEl.clientHeight) return
-    const link = tocEl.querySelector<HTMLElement>(`a[href="#${CSS.escape(id)}"]`)
+    const nav = tocEl()
+    if (!id || !nav || nav.scrollHeight <= nav.clientHeight) return
+    const link = nav.querySelector<HTMLElement>(`a[href="#${CSS.escape(id)}"]`)
     if (!link) return
     // 用矩形坐标计算条目在列表内的位置；offsetTop 会受 sticky 祖先影响不可靠
     const linkTop =
-      link.getBoundingClientRect().top - tocEl.getBoundingClientRect().top + tocEl.scrollTop
-    tocEl.scrollTo({
-      top: linkTop - tocEl.clientHeight / 2 + link.offsetHeight / 2,
+      link.getBoundingClientRect().top - nav.getBoundingClientRect().top + nav.scrollTop
+    nav.scrollTo({
+      top: linkTop - nav.clientHeight / 2 + link.offsetHeight / 2,
       behavior: 'smooth',
+    })
+  })
+
+  // 随 postId 切换重新拉取点赞状态，避免系列导航切文时残留上一篇的计数
+  createEffect(() => {
+    const postId = props.postId
+    let cancelled = false
+    setLikes(undefined)
+    setPending(false)
+    void (async () => {
+      try {
+        const res = await api.posts[':id'].reactions.$get({
+          param: { id: postId },
+          query: { visitorId: getVisitorId() },
+        })
+        if (!cancelled && res.ok) setLikes(await res.json())
+      } catch {
+        // 网络异常时保持未加载态，按钮保持禁用
+      }
+    })()
+    onCleanup(() => {
+      cancelled = true
     })
   })
 
@@ -105,14 +128,6 @@ export default function PostAsideCard(props: { postId: string; body?: HTMLElemen
       window.removeEventListener('resize', schedule)
       if (raf) cancelAnimationFrame(raf)
     })
-
-    void (async () => {
-      const res = await api.posts[':id'].reactions.$get({
-        param: { id: props.postId },
-        query: { visitorId: getVisitorId() },
-      })
-      if (res.ok) setLikes(await res.json())
-    })()
   })
 
   /** 切换点赞状态；先乐观更新，失败时回滚 */
@@ -146,7 +161,7 @@ export default function PostAsideCard(props: { postId: string; body?: HTMLElemen
   return (
     <div class="post-aside-card">
       <Show when={toc().length > 0}>
-        <nav class="pa-toc" aria-label="文章目录" ref={tocEl}>
+        <nav class="pa-toc" aria-label="文章目录" ref={setTocEl}>
           <For each={toc()}>
             {(item) => (
               <a

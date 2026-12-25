@@ -63,16 +63,12 @@
     background: var(--card-bg);
     border-radius: 20px;
     box-shadow: none;
-    padding: 56px 52px;
+    padding: 32px 30px 28px;
     box-sizing: border-box;
     overflow: hidden;
 
-    @media (max-width: 1024px) {
-      padding: 36px 28px 44px;
-    }
-
     @media (max-width: 640px) {
-      padding: 24px 20px 32px;
+      padding: 22px 16px 20px;
       border-radius: 16px;
     }
   }
