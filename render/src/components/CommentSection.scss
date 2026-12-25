@@ -139,13 +139,14 @@
 .comment-submit-labels {
   display: block;
   overflow: hidden;
-  height: 1.2em;
-  line-height: 1.2;
+  height: 100%;
+  line-height: 1;
 }
 
 .comment-submit-track {
   display: flex;
   flex-direction: column;
+  height: 200%;
   transition: transform .6s cubic-bezier(.4, 0, .2, 1);
 }
 
@@ -155,8 +156,12 @@
 }
 
 .comment-submit-track span {
-  display: block;
-  height: 1.2em;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: 50%;
+  padding-top: 0.1em;
+  line-height: 1;
   white-space: nowrap;
 }
 
