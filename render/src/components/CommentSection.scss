@@ -65,7 +65,7 @@
 }
 
 .comment-form textarea::placeholder {
-  color: rgba(0, 0, 0, 0.25);
+  color: color-mix(in srgb, var(--title-color) 32%, transparent);
 }
 
 .comment-form textarea.is-invalid {
@@ -253,8 +253,15 @@
 }
 
 .comment-fields input::placeholder {
-  color: rgba(0, 0, 0, 0.25);
+  color: color-mix(in srgb, var(--title-color) 32%, transparent);
   font-weight: 700;
+}
+
+.comment-fields input:-webkit-autofill,
+.comment-fields input:-webkit-autofill:hover,
+.comment-fields input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--title-color);
+  box-shadow: 0 0 0 1000px var(--comment-field) inset;
 }
 
 .comment-fields input.is-invalid {
