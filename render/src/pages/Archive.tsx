@@ -3,8 +3,9 @@ import { A } from '@solidjs/router'
 import { Archive as ArchiveIcon } from 'lucide-solid'
 import { useApi } from '../lib/api'
 import { useSiteConfig } from '../lib/site-config'
+import { getSiteDateParts } from '../lib/utils'
+import { ARCHIVE_CACHE_KEY, fetchWithRouteCache, loadArchive, writeRouteCache } from '../lib/route-cache'
 import Loading from '../components/Loading'
-import Sidebar from '../components/sidebar/Sidebar'
 import './Archive.scss'
 
 type ArchivePost = {
@@ -23,7 +24,7 @@ type YearGroup = {
 function groupByYear(posts: ArchivePost[]): YearGroup[] {
   const map = new Map<number, ArchivePost[]>()
   for (const p of posts) {
-    const y = new Date(p.publishedAt ?? p.createdAt).getFullYear()
+    const y = getSiteDateParts(p.publishedAt ?? p.createdAt).year
     if (!map.has(y)) map.set(y, [])
     map.get(y)!.push(p)
   }
@@ -33,8 +34,8 @@ function groupByYear(posts: ArchivePost[]): YearGroup[] {
 }
 
 function fmtShort(raw: string) {
-  const d = new Date(raw)
-  return `${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  const { month, day } = getSiteDateParts(raw)
+  return `${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
 }
 
 function ArchiveItem(props: { post: ArchivePost }) {
@@ -110,22 +111,18 @@ function ArchiveList(props: { posts: ArchivePost[]; total: number }) {
 
 export default function Archive() {
   const api = useApi()
-  const [data] = createResource(async () => {
-    const res = await api.posts.$get({ query: { size: '9999' } })
-    if (!res.ok) return null
-    return res.json()
-  })
+  const [data, { mutate }] = createResource(
+    () => fetchWithRouteCache(ARCHIVE_CACHE_KEY, () => loadArchive(api), (fresh) => mutate(() => fresh)),
+    { onHydrated: (_, { value }) => writeRouteCache(ARCHIVE_CACHE_KEY, value) },
+  )
 
   return (
-    <section class="archive-grid">
-      <div class="archive-main">
-        <Suspense fallback={<Loading variant="archive" />}>
-          <Show when={data()}>
-            {(d) => <ArchiveList posts={d().posts} total={d().total} />}
-          </Show>
-        </Suspense>
-      </div>
-      <Sidebar />
-    </section>
+    <div class="archive-main">
+      <Suspense fallback={<Loading variant="archive" />}>
+        <Show when={data()}>
+          {(d) => <ArchiveList posts={d().posts} total={d().total} />}
+        </Show>
+      </Suspense>
+    </div>
   )
 }

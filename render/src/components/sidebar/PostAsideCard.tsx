@@ -92,6 +92,7 @@ export default function PostAsideCard(props: { postId: string; body?: HTMLElemen
   // 正文渲染后提取标题生成目录；无 id 的标题补全 id 以支持锚点跳转。
   // depth 是相对层级：按文中实际出现的标题级别排名（如只有 h2/h3 则 h2 为 1 级）
   createEffect(() => {
+    props.postId
     const body = props.body
     if (!body) {
       setToc([])
@@ -161,7 +162,7 @@ export default function PostAsideCard(props: { postId: string; body?: HTMLElemen
   return (
     <div class="post-aside-card">
       <Show when={toc().length > 0}>
-        <nav class="pa-toc" aria-label="文章目录" ref={setTocEl}>
+        <nav class="pa-toc no-overlay-scrollbar" aria-label="文章目录" ref={setTocEl}>
           <For each={toc()}>
             {(item) => (
               <a

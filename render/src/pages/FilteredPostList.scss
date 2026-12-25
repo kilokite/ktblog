@@ -5,8 +5,7 @@
   align-items: center;
   box-sizing: border-box;
   height: 266px;
-  max-width: 1200px;
-  margin: 0 auto 26px;
+  margin-bottom: 26px;
   width: 100%;
 
   h1 {
@@ -24,7 +23,6 @@
 
   @media (max-width: 1024px) {
     height: 226px;
-    padding: 0 20px;
     margin-bottom: 24px;
 
     h1 {
@@ -35,7 +33,6 @@
 
   @media (max-width: 640px) {
     height: 186px;
-    padding: 0 12px;
 
     h1 {
       font-size: 28px;

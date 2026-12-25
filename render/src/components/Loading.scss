@@ -7,6 +7,23 @@
   }
 }
 
+// 短延迟淡入：接口快速返回时不闪现骨架屏，网络较慢时再柔和浮现
+@keyframes sk-appear {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.sk-card,
+.sk-detail,
+.sk-archive {
+  opacity: 0;
+  animation: sk-appear 0.22s cubic-bezier(0.32, 0.72, 0, 1) 0.14s forwards;
+}
+
 .sk {
   border-radius: 6px;
   background: var(--border);

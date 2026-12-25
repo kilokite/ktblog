@@ -1,43 +1,23 @@
-.content-grid {
-  display: grid;
-  grid-template-columns: 1fr 320px;
+.posts-main {
+  display: flex;
+  flex-direction: column;
   gap: 32px;
-  max-width: 1200px;
-  width: 100%;
-  margin: 0 auto 60px;
-  box-sizing: border-box;
+  min-width: 0;
+  scroll-margin-top: 70px;
+}
 
-  .posts-main {
-    display: flex;
-    flex-direction: column;
-    gap: 32px;
-    min-width: 0;
-    scroll-margin-top: 70px;
-  }
+.posts-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 64px 24px;
+  border-radius: 16px;
+  background: var(--card-bg);
+  color: var(--date-color);
 
-  .posts-empty {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 12px;
-    padding: 64px 24px;
-    border-radius: 16px;
-    background: var(--card-bg);
-    color: var(--date-color);
-
-    p {
-      margin: 0;
-      color: var(--summary-color);
-    }
-  }
-
-  @media (max-width: 1024px) {
-    grid-template-columns: 1fr;
-    gap: 24px;
-    padding: 0 20px;
-  }
-
-  @media (max-width: 640px) {
-    padding: 0 12px;
+  p {
+    margin: 0;
+    color: var(--summary-color);
   }
 }

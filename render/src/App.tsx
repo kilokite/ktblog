@@ -1,11 +1,25 @@
 import type { RouteSectionProps } from "@solidjs/router";
 import { useLocation } from "@solidjs/router";
-import { createMemo, Show, Suspense, type ParentProps } from "solid-js";
-import { isServer } from "solid-js/web";
-import { Transition } from "solid-transition-group";
+import {
+	createEffect,
+	createMemo,
+	createSignal,
+	on,
+	onCleanup,
+	Show,
+	Suspense,
+	type ParentProps,
+} from "solid-js";
 import Footer from "./components/Footer";
 import NavBar from "./components/NavBar";
+import Sidebar from "./components/sidebar/Sidebar";
 import { getLayoutConfig } from "./lib/layoutConfig";
+import {
+	APPLE_FLUID,
+	prefersReducedMotion,
+	usePageTransition,
+} from "./lib/page-transition";
+import { PostAsideProvider } from "./lib/post-aside";
 import { useSiteConfig } from "./lib/site-config";
 import "./App.scss";
 
@@ -27,9 +41,44 @@ function HeroSection() {
 		hero().accentText ? hero().title.indexOf(hero().accentText) : -1,
 	);
 
+	// 仅在客户端切换不同 Hero 背景图时做交叉淡入淡出，SSR 与首屏水合时始终为 null
+	const [prevBg, setPrevBg] = createSignal<string | null>(null);
+	let currentImg: HTMLImageElement | undefined;
+	let bgAnim: Animation | null = null;
+
+	createEffect(
+		on(
+			backgroundUrl,
+			(next, prev) => {
+				if (!prev || next === prev || prefersReducedMotion()) return;
+				bgAnim?.cancel();
+				setPrevBg(prev);
+				if (currentImg && typeof currentImg.animate === "function") {
+					bgAnim = currentImg.animate([{ opacity: 0 }, { opacity: 1 }], {
+						duration: 500,
+						easing: APPLE_FLUID,
+					});
+					const finish = () => {
+						bgAnim = null;
+						setPrevBg(null);
+					};
+					bgAnim.onfinish = finish;
+					bgAnim.oncancel = finish;
+				} else {
+					setPrevBg(null);
+				}
+			},
+			{ defer: true },
+		),
+	);
+	onCleanup(() => bgAnim?.cancel());
+
 	return (
 		<section class="hero">
-			<img class="hero-bg" src={backgroundUrl()} alt="" />
+			<Show when={prevBg()}>
+				{(src) => <img class="hero-bg hero-bg--prev" src={src()} alt="" />}
+			</Show>
+			<img class="hero-bg" ref={currentImg} src={backgroundUrl()} alt="" />
 			<div class="hero-overlay">
 				<div class="hero-title">
 					<h1>
@@ -42,7 +91,10 @@ function HeroSection() {
 									class="hero-title-accent"
 									style={{ color: hero().accentColor }}
 								>
-									{hero().title.slice(accentIndex(), accentIndex() + hero().accentText.length)}
+									{hero().title.slice(
+										accentIndex(),
+										accentIndex() + hero().accentText.length,
+									)}
 								</span>
 								{hero().title.slice(accentIndex() + hero().accentText.length)}
 							</>
@@ -56,25 +108,37 @@ function HeroSection() {
 }
 
 /**
- * 页面主内容区；客户端用 Transition 做路由切换动画。
- * 以 pathname 作为 keyed 条件，确保同组件不同参数（如标签/分类互切）也会卸载并重挂载，从而触发过渡。
+ * 页面主内容区；主站页面共用持久化的 .site-grid + <Sidebar />，
+ * 切页动效仅作用于左侧主栏（或个人页主舞台），侧栏卡片由 Sidebar 自行做独立进出场与 FLIP 补位。
  */
-function PageContent(props: ParentProps) {
-	const location = useLocation();
+function PageContent(props: ParentProps<{ hasSidebar: boolean }>) {
+	let mainWrapEl: HTMLDivElement | undefined;
+	let mainEl: HTMLDivElement | undefined;
+	let stageEl: HTMLDivElement | undefined;
+	usePageTransition(
+		() => (props.hasSidebar ? mainEl : stageEl),
+		() => (props.hasSidebar ? mainWrapEl : undefined),
+	);
 
 	return (
 		<div class="page-content">
-			<Suspense>
-				{isServer ? (
-					props.children
-				) : (
-					<Transition name="fade" mode="outin">
-						<Show when={location.pathname} keyed>
-							{props.children}
-						</Show>
-					</Transition>
-				)}
-			</Suspense>
+			<Show
+				when={props.hasSidebar}
+				fallback={
+					<div class="page-stage" ref={stageEl}>
+						<Suspense>{props.children}</Suspense>
+					</div>
+				}
+			>
+				<div class="site-grid">
+					<div class="site-main-wrap" ref={mainWrapEl}>
+						<div class="site-main" ref={mainEl}>
+							<Suspense>{props.children}</Suspense>
+						</div>
+					</div>
+					<Sidebar />
+				</div>
+			</Show>
 		</div>
 	);
 }
@@ -82,13 +146,16 @@ function PageContent(props: ParentProps) {
 export default function App(props: RouteSectionProps) {
 	const location = useLocation();
 	const config = createMemo(() => getLayoutConfig(location.pathname));
+	const hasSidebar = createMemo(() => location.pathname !== "/profile");
 
 	return (
-		<div class={config().className}>
-			<NavBar />
-			<HeroSection />
-			<PageContent>{props.children}</PageContent>
-			<Footer />
-		</div>
+		<PostAsideProvider>
+			<div class={`app-shell ${config().className}`}>
+				<NavBar />
+				<HeroSection />
+				<PageContent hasSidebar={hasSidebar()}>{props.children}</PageContent>
+				<Footer />
+			</div>
+		</PostAsideProvider>
 	);
 }

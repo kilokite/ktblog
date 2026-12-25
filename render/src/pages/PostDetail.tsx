@@ -6,9 +6,9 @@ import { useApi } from '../lib/api'
 import { useSiteConfig } from '../lib/site-config'
 import { fmtCount, fmtDateCN } from '../lib/utils'
 import { recordPostView } from '../lib/views'
+import { usePostAside } from '../lib/post-aside'
+import { fetchWithRouteCache, loadPostDetail, postDetailKey, writeRouteCache } from '../lib/route-cache'
 import Loading from '../components/Loading'
-import Sidebar from '../components/sidebar/Sidebar'
-import PostAsideCard from '../components/sidebar/PostAsideCard'
 import CommentSection from '../components/CommentSection'
 import './PostDetail.scss'
 
@@ -21,16 +21,14 @@ export default function PostDetail() {
   const params = useParams<{ slug: string }>()
   const api = useApi()
   const siteConfig = useSiteConfig()
+  const { setPostAside } = usePostAside()
   const [bodyEl, setBodyEl] = createSignal<HTMLElement>()
   const [lightbox, setLightbox] = createSignal<{ src: string; alt: string } | null>(null)
 
-  const [post] = createResource(
+  const [post, { mutate }] = createResource(
     () => params.slug,
-    async (slug) => {
-      const res = await api.posts[':slug'].$get({ param: { slug } })
-      if (!res.ok) return null
-      return res.json()
-    },
+    (slug) => fetchWithRouteCache(postDetailKey(slug), () => loadPostDetail(api, slug), (fresh) => mutate(() => fresh)),
+    { onHydrated: (slug, { value }) => writeRouteCache(postDetailKey(slug), value) },
   )
   const [viewCount, setViewCount] = createSignal<number>()
 
@@ -41,11 +39,27 @@ export default function PostDetail() {
       setViewCount(undefined)
       return
     }
+    let cancelled = false
     setViewCount(data.viewCount)
     void recordPostView(api, data.id).then((count) => {
-      if (count != null) setViewCount(count)
+      if (!cancelled && count != null) setViewCount(count)
+    })
+    onCleanup(() => {
+      cancelled = true
     })
   })
+
+  // 将当前文章正文与 id 同步给持久化侧栏中的目录/点赞卡片；离开文章页时清空
+  createEffect(() => {
+    const data = post()
+    const body = bodyEl()
+    if (data && body) {
+      setPostAside({ postId: data.id, body })
+    } else if (!post.loading && !data) {
+      setPostAside(null)
+    }
+  })
+  onCleanup(() => setPostAside(null))
 
   // 灯箱开启时监听 Escape 键关闭
   createEffect(() => {
@@ -109,19 +123,19 @@ export default function PostDetail() {
   }
 
   return (
-    <section class="detail-grid">
+    <>
       <main class="detail-article">
         <Suspense fallback={<Loading variant="detail" />}>
           <Show
             when={post()}
+            keyed
             fallback={
               <article class="article-card">
                 <p class="article-empty">{siteConfig().renderUi.messages.postNotFound}</p>
               </article>
             }
           >
-            {(p) => {
-              const data = p()
+            {(data) => {
               const dateStr = fmtDateCN(data.publishedAt ?? data.createdAt)
               return (
                 <>
@@ -219,18 +233,6 @@ export default function PostDetail() {
         </Suspense>
       </main>
 
-      <Sidebar
-        toc={
-          /* 读取 post() 需要自带 Suspense 边界，否则会挂起 App 顶层包裹
-             页面过渡的 Suspense，导致路由切换时 Transition 被打断无法跳转 */
-          <Suspense>
-            <Show when={post()}>
-              {(p) => <PostAsideCard postId={p().id} body={bodyEl()} />}
-            </Show>
-          </Suspense>
-        }
-      />
-
       <Show when={lightbox()}>
         {(item) => (
           <Portal>
@@ -250,6 +252,6 @@ export default function PostDetail() {
           </Portal>
         )}
       </Show>
-    </section>
+    </>
   )
 }

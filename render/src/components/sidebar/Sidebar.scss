@@ -1,7 +1,9 @@
 .sidebar {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 14px;
+  transition: margin-top 0.5s cubic-bezier(0.32, 0.72, 0, 1);
 
   // 桌面端吸顶。过长时 --sidebar-sticky-top 为负，随页面滚动露出底部，不内部滚动
   @media (min-width: 1025px) {
@@ -17,5 +19,19 @@
 
   @media (max-width: 640px) {
     flex-direction: column;
+  }
+}
+
+.sidebar-slot {
+  position: relative;
+  z-index: 1;
+  transform-origin: 50% 20%;
+
+  &:empty {
+    display: none;
+  }
+
+  @media (max-width: 1024px) and (min-width: 641px) {
+    flex: 1 1 280px;
   }
 }
